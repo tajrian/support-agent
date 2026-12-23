@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Refunds</h1>
+{% for title, refunds in groups %}
+<section>
+<h2>{{ title }} ({{ refunds | length }})</h2>
+{% if refunds %}<div class="scroll"><table>
+<thead><tr><th>Order</th><th>Brand</th><th>Item</th><th>Amount</th><th>State</th><th>Opened</th></tr></thead>
+{% for r in refunds %}
+<tr><td><a href="/staff/refunds/{{ r.id }}">{{ r.order_id }}</a></td><td>{{ r.brand }}</td><td>{{ r.item }}</td>
+<td class="money">BDT {{ "{:,}".format(r.amount_bdt) }}</td><td>{{ r.state | replace("_", " ") }}</td><td>{{ r.created_at | when }}</td></tr>
+{% endfor %}</table></div>{% else %}<p class="quiet">None.</p>{% endif %}
+</section>
+{% endfor %}
+<h1>Other requests for a person</h1>
+{% for c in cases %}
+<section>
+<h2>{{ c.kind | replace("_", " ") | capitalize }}: {{ c.brand }}{% if c.order_id %}, {{ c.order_id }}{% endif %}</h2>
+<p class="quiet">{{ c.phone }}, since {{ c.created_at | when }}</p>
+{% for m in c.messages %}<p class="said">“{{ m.body }}”</p>{% endfor %}
+<form method="post" action="/staff/cases/{{ c.id }}/close">
+<label for="case-{{ c.id }}">What was done</label>
+<textarea id="case-{{ c.id }}" name="note" rows="2" maxlength="1000" required></textarea>
+<button>Close request</button>
+</form>
+</section>
+{% else %}<section><p class="quiet">None.</p></section>{% endfor %}
+{% endblock %}

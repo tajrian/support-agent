@@ -1,4 +1,4 @@
-"""Decides how a refund starts, and records who approved it. Never pays."""
+"""Decides how a refund starts, and records what people decide. Never pays."""
 import hashlib
 from dataclasses import dataclass
 
@@ -70,18 +70,65 @@ def open_refund(conn, *, brand: str, phone: str, order_id: str, reason: str,
         return Outcome("opened", refund_id, state)
 
 
-def decide(conn, refund_id: int, *, approve: bool, who: str) -> bool:
-    """Records a person's decision. False means it was already decided."""
+def decide(conn, refund_id: int, *, approve: bool, who: str, brands, note: str = "") -> bool:
+    """Records a person's decision. False means it was already decided, or that
+    the refund isn't in one of this person's brands."""
+    if not approve and not note.strip():
+        raise ValueError("a rejection needs a reason")
+    return _by_person(conn, refund_id, "awaiting_decision", "queued" if approve else "rejected",
+                      "refund_approved" if approve else "refund_rejected", who, brands, note)
+
+
+def settle(conn, refund_id: int, *, was_paid: bool, who: str, brands, note: str) -> bool:
+    """Closes an unclear refund after a person checked the payment records.
+
+    There is deliberately no way to send it again from here.
+    """
+    if not note.strip():
+        raise ValueError("say what the payment records showed")
+    return _by_person(conn, refund_id, "needs_human", "paid" if was_paid else "settled_by_hand",
+                      "confirmed_paid" if was_paid else "settled_by_hand", who, brands, note)
+
+
+def _by_person(conn, refund_id, before, after, event, who, brands, note) -> bool:
     if not who.strip():
         raise ValueError("a decision needs a name")
-    state = "queued" if approve else "rejected"
     with conn.transaction():
-        # Only the first of two clicks can still match awaiting_decision.
+        # Only the first of two clicks can still match the old state.
         row = conn.execute(
-            "UPDATE refunds SET state = %s, decided_by = %s, next_try_at = clock_timestamp() "
-            "WHERE id = %s AND state = 'awaiting_decision' RETURNING brand, order_id, amount_bdt",
-            (state, who, refund_id)).fetchone()
+            "UPDATE refunds SET state = %s, decided_by = %s, decision_note = %s, "
+            "next_try_at = clock_timestamp() "
+            "WHERE id = %s AND state = %s AND brand = ANY(%s) "
+            "RETURNING brand, order_id, amount_bdt",
+            (after, who, note.strip() or None, refund_id, before, list(brands))).fetchone()
         if row:
-            audit(conn, actor=who, event="refund_approved" if approve else "refund_rejected",
-                  brand=row[0], order_id=row[1], amount_bdt=row[2])
+            audit(conn, actor=who, event=event, brand=row[0], order_id=row[1],
+                  amount_bdt=row[2], note=note.strip())
+        return row is not None
+
+
+def open_case(conn, *, brand: str, phone: str, kind: str, order_id: str = "") -> bool:
+    """Puts something in front of a person. False means a case was already open."""
+    with conn.transaction():
+        opened = conn.execute(
+            "INSERT INTO cases (brand, phone, order_id, kind) VALUES (%s, %s, %s, %s) "
+            "ON CONFLICT (brand, phone, order_id) WHERE closed_at IS NULL DO NOTHING RETURNING id",
+            (brand, phone, order_id, kind)).fetchone()
+        if opened:
+            audit(conn, actor="rules", event="case_opened", brand=brand,
+                  order_id=order_id or None, case=opened[0], kind=kind)
+        return opened is not None
+
+
+def close_case(conn, case_id: int, *, who: str, brands, note: str) -> bool:
+    if not who.strip() or not note.strip():
+        raise ValueError("closing a case needs a name and a note")
+    with conn.transaction():
+        row = conn.execute(
+            "UPDATE cases SET closed_at = clock_timestamp(), closed_by = %s "
+            "WHERE id = %s AND closed_at IS NULL AND brand = ANY(%s) RETURNING brand, order_id",
+            (who, case_id, list(brands))).fetchone()
+        if row:
+            audit(conn, actor=who, event="case_closed", brand=row[0], order_id=row[1] or None,
+                  case=case_id, note=note.strip())
         return row is not None

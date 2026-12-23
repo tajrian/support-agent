@@ -72,6 +72,7 @@ newer one; it goes to a human.
 | `queued` | Ready to send | `sending` |
 | `sending` | Saved before the payment service is called | `paid`, `queued`, `needs_human` |
 | `paid` | Confirmed | none |
+| `settled_by_hand` | A person found it unpaid and settled it outside this system | none |
 | `rejected` | A human said no | none |
 | `needs_human` | We can't tell whether it was paid | a human settles it |
 

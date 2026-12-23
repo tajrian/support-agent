@@ -46,12 +46,15 @@ CREATE TABLE IF NOT EXISTS refunds (
     amount_bdt       integer     NOT NULL CHECK (amount_bdt > 0),
     reason           text        NOT NULL,
     state            text        NOT NULL CHECK (state IN ('awaiting_decision', 'rejected',
-                                     'queued', 'sending', 'paid', 'needs_human')),
+                                     'queued', 'sending', 'paid', 'needs_human',
+                                     'settled_by_hand')),
     idempotency_key  text        NOT NULL UNIQUE,
     attempts         integer     NOT NULL DEFAULT 0,
     failed_checks    integer     NOT NULL DEFAULT 0,
     provider_ref     text,
     decided_by       text,
+    -- Why it was rejected. The customer is told this.
+    decision_note    text,
     next_try_at      timestamptz NOT NULL DEFAULT clock_timestamp(),
     -- Which worker holds this refund, and until when.
     lease_token      uuid,
@@ -64,6 +67,22 @@ CREATE TABLE IF NOT EXISTS refunds (
 
 CREATE INDEX IF NOT EXISTS refunds_to_do ON refunds (next_try_at)
     WHERE state IN ('queued', 'sending');
+
+-- Work for a person that isn't an approval.
+CREATE TABLE IF NOT EXISTS cases (
+    id         bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    brand      text        NOT NULL,
+    phone      text        NOT NULL,
+    order_id   text        NOT NULL DEFAULT '',
+    kind       text        NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    closed_at  timestamptz,
+    closed_by  text
+);
+
+-- Writing again updates the open case instead of opening another.
+CREATE UNIQUE INDEX IF NOT EXISTS one_open_case ON cases (brand, phone, order_id)
+    WHERE closed_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS audit_log (
     id        bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

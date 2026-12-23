@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Refunds{% endblock %}</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; color: #1c2330; background: #f5f6f8; margin: 0; }
+  main { max-width: 60rem; margin: 0 auto; padding: 1rem; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; color: #525c6c; }
+  h1 { font-size: 1.5rem; margin: .5rem 0 1rem; }
+  h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
+  section { background: #fff; border: 1px solid #d9dde4; border-radius: 8px; padding: 1rem; margin: 0 0 1rem; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: .45rem .75rem .45rem 0; border-top: 1px solid #e6e9ee; vertical-align: top; }
+  thead th { border-top: 0; color: #525c6c; font-weight: 600; font-size: .9rem; }
+  .money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .warn { background: #fff4d6; border-color: #dcb64a; }
+  .notice { background: #e4f3e8; border-color: #86bd95; }
+  .quiet { color: #525c6c; }
+  .said { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+  label { display: block; font-weight: 600; margin-bottom: .25rem; }
+  textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .5rem; border: 1px solid #8a94a4; border-radius: 6px; }
+  button { font: inherit; font-weight: 600; padding: .5rem 1rem; margin: .5rem .5rem 0 0; border: 1px solid #1d4f91; border-radius: 6px; background: #1d4f91; color: #fff; cursor: pointer; }
+  button.second { background: #fff; color: #1d4f91; }
+  a { color: #1d4f91; }
+  :focus-visible { outline: 3px solid #e08a00; outline-offset: 2px; }
+</style>
+</head>
+<body><main>
+<header><a href="/staff">All refunds</a><span>{{ user.name }}: {{ user.brands | join(", ") }}</span></header>
+{% if notice %}<section class="notice" role="status">{{ notice }}</section>{% endif %}
+{% block body %}{% endblock %}
+</main></body>
+</html>

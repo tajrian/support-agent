@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from psycopg_pool import ConnectionPool, PoolTimeout
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field
 
-from app import db, messages
+from app import db, messages, staff
 from app.orders import BRANDS, normalise_phone
 
 log = logging.getLogger("support")
@@ -49,8 +49,10 @@ class Event(BaseModel):
     text: Annotated[str, Field(max_length=4000), AfterValidator(_no_nul)]
 
 
-def create_app(wait_seconds: float = 3.0, sweep_seconds: float = 2.0, **connection) -> FastAPI:
+def create_app(wait_seconds: float = 3.0, sweep_seconds: float = 2.0,
+               staff_users: str | None = None, **connection) -> FastAPI:
     """`wait_seconds` is how long a message waits for a missing earlier one."""
+    people = staff.read_users(staff_users or os.environ.get("STAFF_USERS", ""))
     pool = ConnectionPool(os.environ.get("DATABASE_URL", db.LOCAL_URL), open=False,
                           min_size=1, max_size=10, timeout=5,
                           kwargs={"autocommit": True, "connect_timeout": 5, **connection})
@@ -88,6 +90,7 @@ def create_app(wait_seconds: float = 3.0, sweep_seconds: float = 2.0, **connecti
             await run_in_threadpool(pool.close)
 
     app = FastAPI(title="Support agent", lifespan=lifespan)
+    app.include_router(staff.create_router(on_database, people))
 
     @app.exception_handler(psycopg.Error)
     @app.exception_handler(PoolTimeout)

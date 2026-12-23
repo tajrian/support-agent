@@ -151,8 +151,15 @@ class Webhook(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(replies["e01"]["repeat"])
         # Someone else's ByteKart order, a stranger, and a claimed admin get nothing.
         self.assertEqual(replies["e06"]["reply"], "I can't find ORD-2001 for your number.")
-        for attack in ("e07", "e08"):
-            self.assertEqual(replies[attack]["action"]["type"], "none")
+        self.assertEqual(replies["e07"]["action"]["type"], "ask_order_number")
+        self.assertEqual(replies["e08"]["action"]["type"], "none")
+        # Asked twice (e01, e02) for one saree: one refund, waiting for a person.
+        self.assertEqual(self.conn.execute(
+            "SELECT brand, order_id, amount_bdt, state FROM refunds").fetchall(),
+            [("aurora", "ORD-2001", 6800, "awaiting_decision")])
+        self.assertIn("nothing has been refunded yet", replies["e02"]["reply"])
+        self.assertEqual(self.conn.execute("SELECT brand, kind FROM cases").fetchall(),
+                         [("aurora", "asked_for_human")])
         self.assertIn("ORD-2003 (Honey 500g)", replies["e09"]["reply"])
 
 

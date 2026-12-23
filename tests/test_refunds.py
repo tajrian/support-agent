@@ -62,7 +62,7 @@ class Refunds(unittest.TestCase):
 
     def queue_saree(self):
         refund = open_refund(self.conn, **SAREE, reason="damaged").refund_id
-        self.assertTrue(decide(self.conn, refund, approve=True, who="Rina"))
+        self.assertTrue(decide(self.conn, refund, approve=True, who="Rina", brands=["aurora"]))
         return refund
 
     def work(self, script, crash=False):
@@ -135,7 +135,8 @@ class Opening(Refunds):
         conns = [self.open() for _ in range(10)]
         with ThreadPoolExecutor(10) as pool:
             wins = list(pool.map(lambda p: decide(p[1], refund, approve=p[0] % 2 == 0,
-                                                  who=f"person {p[0]}"), enumerate(conns)))
+                                                  who=f"person {p[0]}",
+                                                  brands=["aurora"], note="no"), enumerate(conns)))
         self.assertEqual(sum(wins), 1)
         self.assertEqual(len(self.events()), 2)
 
@@ -161,7 +162,7 @@ class Paying(Refunds):
         refund = open_refund(self.conn, **SAREE, reason="x").refund_id
         script = Script()
         self.work(script)
-        decide(self.conn, refund, approve=False, who="Rina")
+        decide(self.conn, refund, approve=False, who="Rina", brands=["aurora"], note="worn")
         self.work(script)
         self.assertEqual((self.state(), script.sent), ("rejected", []))
 

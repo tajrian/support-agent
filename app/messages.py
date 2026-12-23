@@ -6,6 +6,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from app.db import find_order, list_orders
+from app.refunds import open_case, open_refund
 
 # An older message that is itself stuck may hold up newer ones only this long.
 STUCK_SECONDS = 30
@@ -85,7 +86,8 @@ def handle(conn, message_id: int, wait_seconds: float) -> dict | None:
         if message["seq"] > latest + 1 and (not message["waited"] or state["earlier"]):
             return None
 
-        reply, action = answer(conn, who["brand"], who["phone"], understand(message["body"]))
+        reply, action = answer(conn, who["brand"], who["phone"], understand(message["body"]),
+                               message["body"])
         # Something newer was already handled, so this must not override it.
         action["late"] = message["seq"] < latest
         cur.execute("UPDATE messages SET handled_at = clock_timestamp(), reply = %s, action = %s "
@@ -93,12 +95,77 @@ def handle(conn, message_id: int, wait_seconds: float) -> dict | None:
         return {"reply": reply, "action": action}
 
 
-def answer(conn, brand: str, phone: str, note: Note) -> tuple[str, dict]:
-    """Fixed wording for now. Only order lookup does anything yet."""
-    if note.intent != "status":
-        return ("We've received your message. Nothing has been changed on your orders.",
-                {"type": "none", "intent": note.intent})
+# What a person will need to decide a claim, so the customer is asked only once.
+PROOF = {
+    "aurora": "the delivery date, a photo if the item is damaged, and whether it is unworn "
+              "with its tags",
+    "bytekart": "the delivery date, and whether the box is still sealed or the item did not "
+                "work on arrival",
+    "greenleaf": "when it arrived, and a photo of the problem",
+}
 
+
+def answer(conn, brand: str, phone: str, note: Note, text: str) -> tuple[str, dict]:
+    """Fixed wording for now. Cancel and address change don't do anything yet."""
+    if note.intent == "human":
+        open_case(conn, brand=brand, phone=phone, kind="asked_for_human")
+        return ("I've passed your message to a person on our team. If you haven't already, "
+                "please describe the problem in a few words so they can help faster.",
+                {"type": "handover"})
+    if note.intent == "refund":
+        return _refund(conn, brand, phone, note, text)
+    if note.intent == "status":
+        return _status(conn, brand, phone, note)
+    return ("We've received your message. Nothing has been changed on your orders.",
+            {"type": "none", "intent": note.intent})
+
+
+def _refund(conn, brand, phone, note, text):
+    # "Refund everything" must never start anything, so the order has to be named.
+    if not note.order_id:
+        return ("Nothing has been refunded. If you want a refund, please send the order number, "
+                "such as ORD-1234.", {"type": "ask_order_number"})
+    outcome = open_refund(conn, brand=brand, phone=phone, order_id=note.order_id, reason=text)
+    action = {"type": "refund_request", "result": outcome.result, "order_id": note.order_id}
+    if outcome.result == "not_found":
+        return f"I can't find {note.order_id} for your number.", action
+    if outcome.result == "no_money_taken":
+        return (f"{note.order_id} is cash on delivery and hasn't been delivered, so no money "
+                "was taken and there is nothing to refund.", action)
+    if outcome.result == "human":
+        open_case(conn, brand=brand, phone=phone, order_id=note.order_id,
+                  kind="refund_without_valid_total")
+        return (f"I've passed your refund request for {note.order_id} to our team. "
+                "Nothing has been refunded yet.", action)
+    action["state"] = outcome.state
+    return _refund_state(conn, brand, note.order_id), action
+
+
+def _refund_state(conn, brand, order_id) -> str | None:
+    """What to tell the customer. Call only after checking that the order is theirs."""
+    row = conn.execute(
+        "SELECT state, amount_bdt, provider_ref, decision_note FROM refunds "
+        "WHERE brand = %s AND order_id = %s", (brand, order_id)).fetchone()
+    if not row:
+        return None
+    state, amount, reference, why = row
+    if state == "paid":
+        return (f"Your refund of BDT {amount:,} for {order_id} is done."
+                + (f" Reference: {reference}." if reference else ""))
+    return {
+        "awaiting_decision": f"Your refund request for {order_id} is with our team. A person "
+                             "will check it, and nothing has been refunded yet. To help them "
+                             f"decide quickly, please send {PROOF[brand]}.",
+        "queued": f"Your refund for {order_id} is being processed. You don't need to ask again.",
+        "sending": f"Your refund for {order_id} is being processed. You don't need to ask again.",
+        "needs_human": f"Your refund for {order_id} is being processed and our team is checking "
+                       "it. You don't need to ask again.",
+        "rejected": f"Your refund request for {order_id} was not approved. Reason: {why}",
+        "settled_by_hand": f"Our team has settled your refund for {order_id} directly.",
+    }[state]
+
+
+def _status(conn, brand, phone, note):
     if note.order_id:
         order = find_order(conn, brand=brand, phone=phone, order_id=note.order_id)
         if not order:
@@ -116,7 +183,9 @@ def answer(conn, brand: str, phone: str, note: Note) -> tuple[str, dict]:
 
     state = (f"Its status is: {order.status}." if order.status
              else "I can't confirm its status right now.")
-    return (f"I found your order {order.order_id} ({order.item}). {state}",
+    refund = _refund_state(conn, brand, order.order_id)
+    return (f"I found your order {order.order_id} ({order.item}). {state}"
+            + (f" {refund}" if refund else ""),
             {"type": "order_lookup", "found": True, "order_id": order.order_id})
 
 

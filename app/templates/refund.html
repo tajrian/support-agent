@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ refund.order_id }} refund{% endblock %}
+{% block body %}
+<h1>{{ refund.order_id }}, {{ refund.brand }}: BDT {{ "{:,}".format(refund.amount_bdt) }}</h1>
+{% for w in warnings %}<section class="warn">{{ w }}</section>{% endfor %}
+
+{% if refund.state == "awaiting_decision" %}
+<section>
+<h2>Decide</h2>
+<form method="post" action="/staff/refunds/{{ refund.id }}/decide">
+<label for="note">Reason</label>
+<p class="quiet">Needed to reject. The customer will be told this reason.</p>
+<textarea id="note" name="note" rows="2" maxlength="1000"></textarea>
+<button name="choice" value="approve">Approve BDT {{ "{:,}".format(refund.amount_bdt) }}</button>
+<button name="choice" value="reject" class="second">Reject</button>
+</form>
+</section>
+{% elif refund.state == "needs_human" %}
+<section class="warn">
+<h2>Check the payment records first</h2>
+<p>We can't tell whether this refund was paid. Look it up with the payment provider before you choose. It will not be sent again from here.</p>
+<form method="post" action="/staff/refunds/{{ refund.id }}/settle">
+<label for="note">What the payment records showed</label>
+<textarea id="note" name="note" rows="2" maxlength="1000" required></textarea>
+<button name="choice" value="was_paid">It was paid</button>
+<button name="choice" value="by_hand" class="second">It was not paid, and I settled it by hand</button>
+</form>
+</section>
+{% endif %}
+
+<section>
+<h2>Details</h2>
+<div class="scroll"><table>
+<tr><th>State</th><td>{{ refund.state | replace("_", " ") }}{% if refund.decided_by %}, decided by {{ refund.decided_by }}{% endif %}</td></tr>
+{% if refund.decision_note %}<tr><th>Note</th><td class="said">{{ refund.decision_note }}</td></tr>{% endif %}
+{% if refund.provider_ref %}<tr><th>Payment reference</th><td>{{ refund.provider_ref }}</td></tr>{% endif %}
+<tr><th>Request</th><td class="said">{{ refund.reason }}</td></tr>
+<tr><th>Item</th><td>{{ refund.item }}, quantity {{ refund.qty or "unknown" }}</td></tr>
+<tr><th>Order</th><td>{{ refund.status or "status unknown" }}, ordered {{ refund.order_date or "on an unknown date" }}, {{ refund.payment or "payment unknown" }}</td></tr>
+<tr><th>Customer</th><td>{{ refund.phone }}</td></tr>
+</table></div>
+</section>
+
+<section>
+<h2>What happened</h2>
+<div class="scroll"><table>
+{% for h in history %}<tr><td class="quiet">{{ h.at | when }}</td><td>{{ h.actor }}</td>
+<td>{{ h.event | event }}{% for key in ("answer", "why", "note") if h.detail.get(key) %}: {{ h.detail[key] }}{% endfor %}</td></tr>{% endfor %}
+</table></div>
+</section>
+
+<section>
+<h2>Messages from this customer</h2>
+{% for m in messages %}<p class="quiet">{{ m.sent_at | when }}</p><p class="said">{{ m.body }}</p>{% else %}<p class="quiet">None.</p>{% endfor %}
+</section>
+{% endblock %}
