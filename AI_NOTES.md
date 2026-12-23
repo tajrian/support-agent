@@ -1,0 +1,9 @@
+# AI notes
+
+AI tool used: Claude (chat for planning, Claude Code for work in the repo).
+
+| Date | What the AI got wrong or missed | Correction |
+|---|---|---|
+| 23 Dec 2026 | The first commit in the solution repo included the company's assignment PDF. | I asked whether it belonged there; the commit was rewritten without it before any push. |
+| 23 Dec 2026 | Said return claims can never be automatic because there is no delivery date. A recent order date can show a claim is inside the window. | I questioned the rule. The stronger reason for human review is that the item's condition can't be checked. |
+| 23 Dec 2026 | Handover to a human did not say what the customer should send next, which would cost an extra round trip. | I asked for the agent to collect proof at the moment of handover. |
