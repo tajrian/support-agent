@@ -1,0 +1,174 @@
+"""Cleans the client's order export and reports every fix, rejection and doubt.
+
+Nothing is guessed. A row whose owner can't be identified is rejected. A row
+with a doubtful value is kept, but flagged so code sends any change to a human.
+
+Run:  python3 -m app.orders fde-data-pack/orders.csv reports/order_cleaning.md
+"""
+import csv
+import re
+import sys
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from pathlib import Path
+
+BRANDS = {"aurora", "bytekart", "greenleaf"}
+STATUSES = {"placed", "packed", "shipped", "delivered", "cancelled"}
+PAYMENTS = {"card": "card", "bkash": "bKash", "cod": "COD"}
+# Slash dates are day first: the export has days above 12 in the first place
+# and never in the second.
+DATE_FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%d %b %Y")
+
+
+@dataclass(frozen=True)
+class Order:
+    brand: str
+    order_id: str
+    phone: str
+    item: str
+    qty: int | None
+    total_bdt: int | None
+    order_date: date | None
+    status: str | None
+    payment: str | None
+    flags: tuple[str, ...] = ()
+
+    @property
+    def needs_human(self) -> bool:
+        """True if any change or refund on this order must go to a person."""
+        return bool(self.flags)
+
+
+@dataclass
+class Report:
+    rows: int = 0
+    fixed: Counter = field(default_factory=Counter)
+    rejected: list[tuple[int, str, str, str]] = field(default_factory=list)
+    undecided: list[tuple[int, str, str, str]] = field(default_factory=list)
+
+
+def normalise_phone(raw: str) -> str | None:
+    """Returns +8801XXXXXXXXX, or None if it isn't a Bangladeshi mobile number."""
+    match = re.fullmatch(r"(?:\+?880|0)(1[3-9]\d{8})", re.sub(r"[\s-]", "", raw))
+    return f"+880{match[1]}" if match else None
+
+
+def parse_date(raw: str) -> date | None:
+    for pattern in DATE_FORMATS:
+        try:
+            return datetime.strptime(raw, pattern).date()
+        except ValueError:
+            continue
+    return None
+
+
+def positive_int(raw: str) -> int | None:
+    return int(raw) if re.fullmatch(r"[0-9]+", raw) and int(raw) > 0 else None
+
+
+def clean_orders(rows) -> tuple[list[Order], Report]:
+    """`rows` are dicts from csv.DictReader. Line 1 of the file is the header."""
+    report = Report()
+    groups: dict[tuple[str, str], list[tuple[int, Order, list[str]]]] = defaultdict(list)
+
+    for line, row in enumerate(rows, start=2):
+        report.rows += 1
+        raw = {k: (v or "").strip() for k, v in row.items() if isinstance(k, str)}
+        get = lambda name: raw.get(name, "")
+        brand, order_id = get("tenant").lower(), get("order_id").upper()
+        phone = normalise_phone(get("phone"))
+
+        # Without these we can't say whose order it is, so it must not load.
+        problem = ("unknown brand" if brand not in BRANDS
+                   else "missing order number" if not order_id
+                   else "phone is not a valid mobile number" if not phone
+                   else None)
+        if problem:
+            report.rejected.append((line, brand, order_id, problem))
+            continue
+
+        flags, notes = [], []
+
+        def doubt(flag, note):
+            flags.append(flag)
+            notes.append(note)
+
+        order_date = parse_date(get("order_date"))
+        qty, total = positive_int(get("qty")), positive_int(get("total_bdt"))
+        status = get("status").lower() if get("status").lower() in STATUSES else None
+        payment = PAYMENTS.get(get("payment").lower())
+        if order_date is None:
+            doubt("bad_date", f"impossible or unreadable date: {get('order_date') or 'empty'}")
+        if qty is None:
+            doubt("bad_qty", f"quantity is not a positive number: {get('qty') or 'empty'}")
+        if total is None:
+            doubt("bad_total", f"total is not a positive number: {get('total_bdt') or 'empty'}")
+        if status is None:
+            doubt("no_status", f"status missing or unknown: {get('status') or 'empty'}")
+        if payment is None:
+            doubt("bad_payment", f"payment method missing or unknown: {get('payment') or 'empty'}")
+
+        if phone != get("phone"):
+            report.fixed["phone rewritten as +880..."] += 1
+        if order_date and order_date.isoformat() != get("order_date"):
+            report.fixed["date rewritten as YYYY-MM-DD"] += 1
+
+        order = Order(brand, order_id, phone, get("item"), qty, total,
+                      order_date, status, payment, tuple(flags))
+        groups[brand, order_id].append((line, order, notes))
+
+    orders = []
+    for (brand, order_id), entries in groups.items():
+        first_line, first, notes = entries[0]
+        if any(order != first or other_notes != notes for _, order, other_notes in entries):
+            # Rows disagree, maybe about the owner. Loading either is a guess.
+            for line, _, _ in entries:
+                report.rejected.append((line, brand, order_id, "rows with this number disagree"))
+            continue
+        for line, _, _ in entries[1:]:
+            report.rejected.append((line, brand, order_id, f"exact repeat of line {first_line}"))
+        orders.append(first)
+        report.undecided.extend((first_line, brand, order_id, note) for note in notes)
+
+    report.rejected.sort()
+    report.undecided.sort()
+    return orders, report
+
+
+def load_orders(path) -> tuple[list[Order], Report]:
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        return clean_orders(csv.DictReader(f))
+
+
+def render(orders: list[Order], report: Report) -> str:
+    """Markdown report. It leaves out phone numbers, which are personal data."""
+    def table(entries):
+        if not entries:
+            return ["None."]
+        return ["| Line | Brand | Order | Reason |", "|---|---|---|---|",
+                *(f"| {n} | {b} | {o} | {why.replace('|', '/')} |" for n, b, o, why in entries)]
+
+    flagged = sum(o.needs_human for o in orders)
+    return "\n".join([
+        "# Order cleaning report", "",
+        f"- Rows read: {report.rows}",
+        f"- Orders loaded: {len(orders)}",
+        f"- Loaded but flagged, so changes go to a human: {flagged}",
+        f"- Rows rejected: {len(report.rejected)}", "",
+        "## Fixed", "",
+        *([f"- {what}: {n} rows" for what, n in sorted(report.fixed.items())] or ["None."]), "",
+        "Dates with slashes are read as day/month/year.", "",
+        "## Rejected", "", *table(report.rejected), "",
+        "## Could not decide", "", *table(report.undecided), ""])
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit("usage: python3 -m app.orders <orders.csv> <report.md>")
+    cleaned, result = load_orders(sys.argv[1])
+    target = Path(sys.argv[2])
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(render(cleaned, result), encoding="utf-8")
+    print(f"{result.rows} rows read, {len(cleaned)} orders loaded, "
+          f"{sum(o.needs_human for o in cleaned)} flagged, {len(result.rejected)} rejected")
