@@ -8,3 +8,4 @@ AI tool used: Claude (chat for planning, Claude Code for work in the repo).
 | 23 Dec 2026 | Said return claims can never be automatic because there is no delivery date. A recent order date can show a claim is inside the window. | I questioned the rule. The stronger reason for human review is that the item's condition can't be checked. |
 | 23 Dec 2026 | Handover to a human did not say what the customer should send next, which would cost an extra round trip. | I asked for the agent to collect proof at the moment of handover. |
 | 23 Dec 2026 | Reported 27 orders without a status. It is 27 rows but 26 orders, because one row is an exact repeat. | The cleaning report showed the right count. |
+| 23 Dec 2026 | Used a prepaid GreenLeaf order as the example of an automatic refund. GreenLeaf's policy only covers cancelling cash-on-delivery orders. | Caught while building: that cancel goes to a human. Automatic refunds apply to ByteKart before shipping. |

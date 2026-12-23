@@ -43,8 +43,11 @@ Every request ends in one of three ways: do it, refuse, or human.
     and say what happens next. Promise no outcome, and give a time only if the
     brand has set one.
 
-**Still to confirm:** when we cancel a prepaid order ourselves and it is
-BDT 2,000 or less, refund it automatically. The policies don't spell this out.
+**The one automatic refund** (our choice, the policies don't spell it out)
+
+15. When the policy lets us cancel a prepaid order, we cancel it ourselves, and
+    it is BDT 2,000 or less, refund it without approval. Today that means
+    ByteKart before shipping; other brands' prepaid cancels go to a human.
 
 ## Tables
 
@@ -72,8 +75,9 @@ newer one; it goes to a human.
 | `rejected` | A human said no | none |
 | `needs_human` | We can't tell whether it was paid | a human settles it |
 
-- Clear failure (429, 500) and no earlier unclear attempt: back to `queued`,
-  for a limited number of tries.
+- Before every send, ask `GET /refunds`. If it is already there, never send.
+- Clear failure (429, 500, or no connection) and no earlier unclear attempt:
+  back to `queued`, for a limited number of tries.
 - Unclear result (timeout, crash): ask `GET /refunds`. Found means `paid`.
   Empty means `needs_human`. It is never sent again automatically.
 - Approval only works while the state is `awaiting_decision`, so a second

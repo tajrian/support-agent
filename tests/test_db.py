@@ -32,7 +32,7 @@ class Database(unittest.TestCase):
     def setUp(self):
         self.conn = self.open()
         db.create_tables(self.conn)
-        self.conn.execute("TRUNCATE orders")
+        self.conn.execute("TRUNCATE orders CASCADE")
         self.added = db.save_orders(self.conn, self.orders)
 
     def count(self):
@@ -46,7 +46,7 @@ class Loading(Database):
         self.assertEqual(self.count(), 184)
 
     def test_two_loaders_at_once_add_each_order_once(self):
-        self.conn.execute("TRUNCATE orders")
+        self.conn.execute("TRUNCATE orders CASCADE")
         conns = [self.open(), self.open()]
 
         def start(conn):

@@ -38,3 +38,47 @@ CREATE TABLE IF NOT EXISTS messages (
 
 CREATE INDEX IF NOT EXISTS messages_by_customer ON messages (brand, phone, seq);
 CREATE INDEX IF NOT EXISTS messages_unfinished ON messages (received_at) WHERE handled_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS refunds (
+    id               bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    brand            text        NOT NULL,
+    order_id         text        NOT NULL,
+    amount_bdt       integer     NOT NULL CHECK (amount_bdt > 0),
+    reason           text        NOT NULL,
+    state            text        NOT NULL CHECK (state IN ('awaiting_decision', 'rejected',
+                                     'queued', 'sending', 'paid', 'needs_human')),
+    idempotency_key  text        NOT NULL UNIQUE,
+    attempts         integer     NOT NULL DEFAULT 0,
+    failed_checks    integer     NOT NULL DEFAULT 0,
+    provider_ref     text,
+    decided_by       text,
+    next_try_at      timestamptz NOT NULL DEFAULT clock_timestamp(),
+    -- Which worker holds this refund, and until when.
+    lease_token      uuid,
+    lease_until      timestamptz,
+    created_at       timestamptz NOT NULL DEFAULT clock_timestamp(),
+    -- One refund per brand and order, ever.
+    UNIQUE (brand, order_id),
+    FOREIGN KEY (brand, order_id) REFERENCES orders
+);
+
+CREATE INDEX IF NOT EXISTS refunds_to_do ON refunds (next_try_at)
+    WHERE state IN ('queued', 'sending');
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id        bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    at        timestamptz NOT NULL DEFAULT clock_timestamp(),
+    actor     text        NOT NULL,
+    event     text        NOT NULL,
+    brand     text        NOT NULL,
+    order_id  text,
+    detail    jsonb       NOT NULL DEFAULT '{}'
+);
+
+CREATE INDEX IF NOT EXISTS audit_by_order ON audit_log (brand, order_id, id);
+
+CREATE OR REPLACE FUNCTION refuse_change() RETURNS trigger LANGUAGE plpgsql AS
+$$ BEGIN RAISE EXCEPTION 'the audit log can only be added to'; END $$;
+
+CREATE OR REPLACE TRIGGER audit_log_is_append_only BEFORE UPDATE OR DELETE ON audit_log
+    FOR EACH ROW EXECUTE FUNCTION refuse_change();
