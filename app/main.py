@@ -1,0 +1,135 @@
+"""Web service.  Run:  uvicorn app.main:app"""
+import asyncio
+import hmac
+import logging
+import os
+import time
+from contextlib import asynccontextmanager
+from typing import Annotated
+
+import psycopg
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+from psycopg_pool import ConnectionPool, PoolTimeout
+from pydantic import AfterValidator, AwareDatetime, BaseModel, Field
+
+from app import db, messages
+from app.orders import BRANDS, normalise_phone
+
+log = logging.getLogger("support")
+
+
+def _brand(value: str) -> str:
+    if value not in BRANDS:
+        raise ValueError("unknown brand")
+    return value
+
+
+def _phone(value: str) -> str:
+    phone = normalise_phone(value)
+    if not phone:
+        raise ValueError("not a valid mobile number")
+    return phone
+
+
+def _no_nul(value: str) -> str:
+    if "\x00" in value:  # Postgres can't store it
+        raise ValueError("contains a NUL character")
+    return value
+
+
+class Event(BaseModel):
+    """One line of events.jsonl."""
+    event_id: Annotated[str, Field(min_length=1, max_length=200), AfterValidator(_no_nul)]
+    tenant: Annotated[str, AfterValidator(_brand)]
+    sender: Annotated[str, Field(alias="from", max_length=30), AfterValidator(_phone)]
+    seq: Annotated[int, Field(ge=1, le=2_000_000_000)]
+    sent_at: AwareDatetime
+    text: Annotated[str, Field(max_length=4000), AfterValidator(_no_nul)]
+
+
+def create_app(wait_seconds: float = 3.0, sweep_seconds: float = 2.0, **connection) -> FastAPI:
+    """`wait_seconds` is how long a message waits for a missing earlier one."""
+    pool = ConnectionPool(os.environ.get("DATABASE_URL", db.LOCAL_URL), open=False,
+                          min_size=1, max_size=10, timeout=5,
+                          kwargs={"autocommit": True, "connect_timeout": 5, **connection})
+
+    def on_database(work, *args, **kwargs):
+        with pool.connection() as conn:
+            return work(conn, *args, **kwargs)
+
+    async def sweep():
+        """Finishes messages that were saved before a crash."""
+        while True:
+            try:
+                for message_id in await run_in_threadpool(
+                        on_database, messages.unfinished, wait_seconds + 2):
+                    try:
+                        await run_in_threadpool(
+                            on_database, messages.handle, message_id, wait_seconds)
+                    except Exception:
+                        log.exception("could not finish message %s", message_id)
+            except Exception:
+                log.exception("could not look for unfinished messages")
+            await asyncio.sleep(sweep_seconds)
+
+    @asynccontextmanager
+    async def lifespan(_):
+        await run_in_threadpool(pool.open)
+        try:
+            await run_in_threadpool(on_database, db.create_tables)
+            sweeper = asyncio.create_task(sweep())
+            try:
+                yield
+            finally:
+                sweeper.cancel()
+        finally:
+            await run_in_threadpool(pool.close)
+
+    app = FastAPI(title="Support agent", lifespan=lifespan)
+
+    @app.exception_handler(psycopg.Error)
+    @app.exception_handler(PoolTimeout)
+    async def database_down(_, error):
+        log.error("database problem: %s", type(error).__name__)
+        return JSONResponse({"detail": "Temporary problem. Please send the message again."}, 503)
+
+    @app.get("/health")
+    async def health():
+        await run_in_threadpool(on_database, lambda conn: conn.execute("SELECT 1"))
+        return {"status": "ok"}
+
+    @app.post("/webhook")
+    async def webhook(event: Event, x_webhook_secret: Annotated[str, Header()] = ""):
+        # Without a secret, anyone who finds the URL can claim any phone number.
+        secret = os.environ.get("WEBHOOK_SECRET")
+        if secret and not hmac.compare_digest(x_webhook_secret.encode(), secret.encode()):
+            raise HTTPException(401, "wrong or missing X-Webhook-Secret")
+
+        try:
+            message_id, repeat = await run_in_threadpool(
+                on_database, messages.save_message, brand=event.tenant, event_id=event.event_id,
+                phone=event.sender, seq=event.seq, sent_at=event.sent_at, text=event.text)
+        except messages.EventConflict:
+            raise HTTPException(409, "this event_id was already used for a different message")
+
+        give_up = time.monotonic() + wait_seconds + 5
+        while True:
+            result = await run_in_threadpool(
+                on_database, messages.handle, message_id, wait_seconds)
+            if result:
+                return {"event_id": event.event_id, "repeat": repeat, **result}
+            if time.monotonic() > give_up:
+                # Still saved. The sweeper will finish it.
+                return JSONResponse(
+                    {"event_id": event.event_id, "repeat": repeat,
+                     "reply": "We've received your message and are still working on it.",
+                     "action": {"type": "pending"}}, 202)
+            # No thread or connection is held while waiting.
+            await asyncio.sleep(0.2)
+
+    return app
+
+
+app = create_app()
