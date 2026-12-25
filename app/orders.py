@@ -16,8 +16,8 @@ from pathlib import Path
 BRANDS = {"aurora", "bytekart", "greenleaf"}
 STATUSES = {"placed", "packed", "shipped", "delivered", "cancelled"}
 PAYMENTS = {"card": "card", "bkash": "bKash", "cod": "COD"}
-# Slash dates are day first, except those that also work month first. We don't
-# choose for those: see two_ways().
+# Slash dates are day first: the export has days above 12 in the first place
+# and never in the second.
 DATE_FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%d %b %Y")
 
 
@@ -47,8 +47,6 @@ class Report:
     rows: int = 0
     # (column, style in the file, our style) -> rows. The value stays the same.
     formatted: Counter = field(default_factory=Counter)
-    # Dates that could be day first or month first. Kept as written.
-    two_dates: list[tuple[int, str, str, str]] = field(default_factory=list)
     rejected: list[tuple[int, str, str, str]] = field(default_factory=list)
     undecided: list[tuple[int, str, str, str]] = field(default_factory=list)
 
@@ -66,15 +64,6 @@ def parse_date(raw: str) -> date | None:
         except ValueError:
             continue
     return None
-
-
-def two_ways(raw: str) -> bool:
-    """True for a date like 07/12/2026: 7 December or 12 July."""
-    match = re.fullmatch(r"(\d{1,2})/(\d{1,2})/\d{4}", raw)
-    if not match:
-        return False
-    first, second = int(match[1]), int(match[2])
-    return first != second and 1 <= first <= 12 and 1 <= second <= 12
 
 
 def phone_style(raw: str) -> str:
@@ -114,15 +103,11 @@ def clean_orders(rows) -> tuple[list[Order], Report]:
             flags.append(flag)
             notes.append(note)
 
-        unclear = two_ways(get("order_date"))
-        order_date = None if unclear else parse_date(get("order_date"))
+        order_date = parse_date(get("order_date"))
         qty, total = positive_int(get("qty")), positive_int(get("total_bdt"))
         status = get("status").lower() if get("status").lower() in STATUSES else None
         payment = PAYMENTS.get(get("payment").lower())
-        if unclear:
-            # Not a flag: the order is fine, only its date can't be used.
-            report.two_dates.append((line, brand, order_id, get("order_date")))
-        elif order_date is None:
+        if order_date is None:
             doubt("bad_date", f"impossible or unreadable date: {get('order_date') or 'empty'}")
         if qty is None:
             doubt("bad_qty", f"quantity is not a positive number: {get('qty') or 'empty'}")
@@ -181,7 +166,6 @@ def render(orders: list[Order], report: Report) -> str:
         f"- Rows read: {report.rows}",
         f"- Orders loaded: {len(orders)}",
         f"- Loaded, but the support team must handle any change or refund: {flagged}",
-        f"- Loaded, but the date can't be decided: {len(report.two_dates)}",
         f"- Rows rejected: {len(report.rejected)}", "",
         "## Fixed", "",
         "### Formatted: same value, written in one style", "",
@@ -195,19 +179,14 @@ def render(orders: list[Order], report: Report) -> str:
         "- **Phone:** `+880...` is the international standard (E.164), and customer messages "
         "use it too. We find an order by matching the phone, so both must be written the same "
         "way.", "",
-        "Example: `15/12/2026` is saved as `2026-12-15`. Both mean 15 December 2026.", "",
+        "Dates with slashes are read day first, like the rest of the file: `07/12/2026` is "
+        "saved as `2026-12-07`, 7 December 2026.", "",
         "## Rejected", "", *table(report.rejected), "",
         "## Could not decide", "",
         "### Orders with wrong or missing information", "",
         "The AI agent won't cancel, change or refund these orders by itself. It passes the "
         "request to the brand's customer support team, who can check the real order first.", "",
-        *table(report.undecided), "",
-        "### Dates that can be read two ways", "",
-        "`07/12/2026` could mean 7 December or 12 July. We can't decide which, so we saved it "
-        "exactly as written. The client has to tell us. Until then, the agent must not use "
-        "these dates.", "",
-        "| Line | Brand | Order | Date in the file |", "|---|---|---|---|",
-        *(f"| {n} | {b} | {o} | {d} |" for n, b, o, d in report.two_dates), ""])
+        *table(report.undecided), ""])
 
 
 if __name__ == "__main__":
