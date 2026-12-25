@@ -28,9 +28,9 @@ Why these styles:
 |---|---|---|---|
 | 182 | aurora | ORD-1010 | exact repeat of line 12 |
 
-## Missing or illogical values, saved as empty (could not decide)
+## Missing or illogical values we did not load (could not decide)
 
-In these orders, one value is missing or makes no sense, such as a negative total. We didn't guess the right one, so we left that column empty in the database and marked the order.
+These orders are loaded, except for one value that is missing or makes no sense, such as a negative total. We didn't load or guess that value, so only that column is empty in the database. The order is marked.
 
 The AI agent will have a rule for this: if a column is empty, it passes the request to the customer service team.
 

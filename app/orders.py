@@ -180,10 +180,10 @@ def render(orders: list[Order], report: Report) -> str:
         "use it too. We find an order by matching the phone, so both must be written the same "
         "way.", "",
         "## Rejected", "", *table(report.rejected), "",
-        "## Missing or illogical values, saved as empty (could not decide)", "",
-        "In these orders, one value is missing or makes no sense, such as a negative total. We "
-        "didn't guess the right one, so we left that column empty in the database and marked "
-        "the order.", "",
+        "## Missing or illogical values we did not load (could not decide)", "",
+        "These orders are loaded, except for one value that is missing or makes no sense, such "
+        "as a negative total. We didn't load or guess that value, so only that column is empty "
+        "in the database. The order is marked.", "",
         "The AI agent will have a rule for this: if a column is empty, it passes the request to "
         "the customer service team.", "",
         *table(report.undecided), ""])
