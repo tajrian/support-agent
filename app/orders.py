@@ -164,8 +164,8 @@ def render(orders: list[Order], report: Report) -> str:
     return "\n".join([
         "# Order cleaning report", "",
         f"- Rows read: {report.rows}",
-        f"- Orders loaded: {len(orders)}",
-        f"- Loaded, but the support team must handle any change or refund: {flagged}",
+        f"- Orders loaded into the database: {len(orders)}",
+        f"- Of those, orders with something we could not decide: {flagged}",
         f"- Rows rejected: {len(report.rejected)}", "",
         "## Fixed", "",
         "### Formatted: same value, written in one style", "",
@@ -181,9 +181,8 @@ def render(orders: list[Order], report: Report) -> str:
         "way.", "",
         "## Rejected", "", *table(report.rejected), "",
         "## Could not decide", "",
-        "### Orders with wrong or missing information", "",
-        "The AI agent won't cancel, change or refund these orders by itself. It passes the "
-        "request to the brand's customer support team, who can check the real order first.", "",
+        "These orders have wrong or missing information. We didn't guess the right value. "
+        "They are in the database, with the problem marked.", "",
         *table(report.undecided), ""])
 
 

@@ -1,8 +1,8 @@
 # Order cleaning report
 
 - Rows read: 185
-- Orders loaded: 184
-- Loaded, but the support team must handle any change or refund: 28
+- Orders loaded into the database: 184
+- Of those, orders with something we could not decide: 28
 - Rows rejected: 1
 
 ## Fixed
@@ -30,9 +30,7 @@ Why these styles:
 
 ## Could not decide
 
-### Orders with wrong or missing information
-
-The AI agent won't cancel, change or refund these orders by itself. It passes the request to the brand's customer support team, who can check the real order first.
+These orders have wrong or missing information. We didn't guess the right value. They are in the database, with the problem marked.
 
 | Line | Brand | Order | Reason |
 |---|---|---|---|
