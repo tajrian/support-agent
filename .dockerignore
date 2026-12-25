@@ -1,0 +1,7 @@
+# Only what the image needs, so .env and notes can never end up in it.
+*
+!requirements.txt
+!app
+!fde-data-pack/orders.csv
+!fde-data-pack/mock_payments.py
+**/__pycache__

@@ -1,13 +1,26 @@
+# Start everything:  docker compose up -d --build --wait web worker
+
+x-app: &app
+  build: .
+  image: support-agent
+  init: true
+  restart: unless-stopped
+
+x-database: &database
+  DATABASE_URL: postgresql://support@db:5432/support
+  PGPASSWORD: ${POSTGRES_PASSWORD:-localdev}
+
 services:
   db:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: support
       POSTGRES_DB: support
       # Local development only. Set POSTGRES_PASSWORD in .env to change it.
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-localdev}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -15,6 +28,48 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # Loads the order export, then exits. Running it again adds nothing.
+  orders:
+    <<: *app
+    restart: "no"
+    command: ["python", "-m", "app.db", "fde-data-pack/orders.csv"]
+    environment: *database
+    depends_on:
+      db: {condition: service_healthy}
+
+  web:
+    <<: *app
+    environment:
+      <<: *database
+      STAFF_USERS: ${STAFF_USERS:-}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8000}:8000"
+    depends_on:
+      orders: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *database
+      PAYMENTS_URL: http://payments:9000
+    depends_on:
+      orders: {condition: service_completed_successfully}
+      payments: {condition: service_started}
+
+  # The client's unmodified payment mock. It forgets every refund if restarted.
+  payments:
+    <<: *app
+    command: ["python", "fde-data-pack/mock_payments.py"]
+    ports:
+      - "127.0.0.1:${PAYMENTS_PORT:-9000}:9000"
 
 volumes:
   db-data:
