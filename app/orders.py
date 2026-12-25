@@ -179,8 +179,6 @@ def render(orders: list[Order], report: Report) -> str:
         "- **Phone:** `+880...` is the international standard (E.164), and customer messages "
         "use it too. We find an order by matching the phone, so both must be written the same "
         "way.", "",
-        "Dates with slashes are read day first, like the rest of the file: `07/12/2026` is "
-        "saved as `2026-12-07`, 7 December 2026.", "",
         "## Rejected", "", *table(report.rejected), "",
         "## Could not decide", "",
         "### Orders with wrong or missing information", "",
