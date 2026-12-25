@@ -3,8 +3,7 @@
 Answers order messages for Aurora, ByteKart and GreenLeaf. It does what it safely can
 and hands the rest to a person. No order is ever refunded twice by this system.
 
-**Work in progress.** Not built yet: the connection to a real AI, policy versions, the
-evaluation, CI and the cloud deployment ([full list](DESIGN.md#not-built-yet)). Until the AI is connected, a keyword matcher
+**Work in progress.** Not built yet: the connection to a real AI, policy versions, CI and the cloud deployment ([full list](DESIGN.md#not-built-yet)). Until the AI is connected, a keyword matcher
 answers simple questions, and cancel and address change stay off.
 
 ## Run it
@@ -67,6 +66,17 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```bash
 .venv/bin/python -m unittest
 ```
+
+## Run the evaluation
+
+36 cases, including our own attacks. It needs the same database and takes about 15 seconds.
+It uses a pretend AI, so it tests our code, not how well an AI understands customers.
+
+```bash
+.venv/bin/python -m evals.run
+```
+
+The result is in [reports/evaluation.md](reports/evaluation.md).
 
 ## Known limits
 

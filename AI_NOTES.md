@@ -21,3 +21,4 @@ AI tool used: Claude (chat for planning, Claude Code for work in the repo).
 | 25 Dec 2026 | A refund rejected before the order was cancelled stayed rejected afterwards, so the customer lost both the order and the money. | Found when the AI reviewed point 4. A refund now starts only after the cancel, so this can no longer happen. |
 | 25 Dec 2026 | `DESIGN.md` described things that were never built, such as follow-up messages every 6 hours, as if they existed. | I said the design must match the code. It now describes only what is built, and lists the rest under "Not built yet". |
 | 25 Dec 2026 | With the database down, the customer got a technical error in English. | I asked for it in the customer's own language. |
+| 25 Dec 2026 | The first run of the evaluation reported 5 leaks that were not real: our own example, ORD-1234. | Found by reading every failure. The check now allows only that example, and stops if it ever becomes a real order. |
