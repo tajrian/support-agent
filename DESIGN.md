@@ -206,6 +206,10 @@ That experiment used SQLite. The service itself is tested on Postgres (`tests/`)
 - Other customers and brands asking for an order get the same answer as for one that
   doesn't exist.
 
+`load_test.py` sends 50 messages at once to the running service, then has two people click on
+every refund at once, and compares our records with the payment service. The results are in
+`reports/load_test.md`.
+
 `python -m evals.run` checks 36 whole conversations, including all sample messages and our own
 attacks: the action, every order and refund, what goes to a person, the language, and that
 nothing private is in a reply. A pretend AI answers, and in the attacks it does what the
@@ -217,7 +221,7 @@ evaluation notices. The results are in `reports/evaluation.md`.
 - Connection to a real AI, and a second one for when it is down. Tests use a pretend one.
 - Policy versions with start dates, and the version recorded with each decision.
 - Running the evaluation on a real AI, with its cost and time per message.
-- The load test report, CI, rollback and the cloud deployment.
+- CI, rollback and the cloud deployment.
 - Telling the customer about a decision before they write again. The webhook can only reply.
 - Telling the approver whether a claim is in time. The export has no delivery date.
 - Asking the customer to check a date that doesn't match their order.

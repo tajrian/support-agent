@@ -10,7 +10,7 @@ answers simple questions, and cancel and address change stay off.
 
 You need Docker with Compose. If you have the older command, type `docker-compose`.
 
-1. `cp .env.example .env`, then replace `CHANGE-ME` with a password of 12 or more characters.
+1. `cp .env.example .env`, then replace each `CHANGE-ME` with a password of 12 or more characters.
 2. Start everything:
 
 ```bash
@@ -77,6 +77,26 @@ It uses a pretend AI, so it tests our code, not how well an AI understands custo
 ```
 
 The result is in [reports/evaluation.md](reports/evaluation.md).
+
+## Run the load test
+
+50 messages at once, 10 of them repeats, then two people clicking on every refund at once. It
+uses up refunds, so give it a separate copy with its own data and ports. `.env` needs two
+people in `STAFF_USERS`, as in `.env.example`.
+
+```bash
+WEB_PORT=8200 DB_PORT=5533 PAYMENTS_PORT=9200 docker compose -p loadtest up -d --build --wait web worker
+```
+
+```bash
+(set -a; . ./.env; WEB_URL=http://127.0.0.1:8200 PAYMENTS_URL=http://127.0.0.1:9200 .venv/bin/python load_test.py)
+```
+
+```bash
+docker compose -p loadtest down -v
+```
+
+The result is in [reports/load_test.md](reports/load_test.md).
 
 ## Known limits
 
