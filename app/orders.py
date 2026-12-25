@@ -43,7 +43,10 @@ class Order:
 @dataclass
 class Report:
     rows: int = 0
-    fixed: Counter = field(default_factory=Counter)
+    # (column, style in the file, our style) -> rows. The value stays the same.
+    formatted: Counter = field(default_factory=Counter)
+    # How many slash dates can only be day first, and how many fit both ways.
+    slash_dates: Counter = field(default_factory=Counter)
     rejected: list[tuple[int, str, str, str]] = field(default_factory=list)
     undecided: list[tuple[int, str, str, str]] = field(default_factory=list)
 
@@ -61,6 +64,12 @@ def parse_date(raw: str) -> date | None:
         except ValueError:
             continue
     return None
+
+
+def phone_style(raw: str) -> str:
+    """Hides the digits, because phone numbers are personal data."""
+    start = re.match(r"(\+?880|0)1|", raw).end()
+    return raw[:start] + re.sub(r"\d", "X", raw[start:])
 
 
 def positive_int(raw: str) -> int | None:
@@ -110,9 +119,12 @@ def clean_orders(rows) -> tuple[list[Order], Report]:
             doubt("bad_payment", f"payment method missing or unknown: {get('payment') or 'empty'}")
 
         if phone != get("phone"):
-            report.fixed["phone rewritten as +880..."] += 1
+            report.formatted["Phone", phone_style(get("phone")), "+8801XXXXXXXXX"] += 1
         if order_date and order_date.isoformat() != get("order_date"):
-            report.fixed["date rewritten as YYYY-MM-DD"] += 1
+            slash = "/" in get("order_date")
+            report.formatted["Date", "DD/MM/YYYY" if slash else "D Mon YYYY", "YYYY-MM-DD"] += 1
+            if slash and order_date.day != order_date.month:
+                report.slash_dates["one way" if order_date.day > 12 else "both ways"] += 1
 
         order = Order(brand, order_id, phone, get("item"), qty, total,
                       order_date, status, payment, tuple(flags))
@@ -157,8 +169,21 @@ def render(orders: list[Order], report: Report) -> str:
         f"- Loaded but flagged, so changes go to a human: {flagged}",
         f"- Rows rejected: {len(report.rejected)}", "",
         "## Fixed", "",
-        *([f"- {what}: {n} rows" for what, n in sorted(report.fixed.items())] or ["None."]), "",
-        "Dates with slashes are read as day/month/year.", "",
+        "### Formatted: same value, written in one style", "",
+        *(["| Column | In the file | Saved as | Rows |", "|---|---|---|---|",
+           *(f"| {column} | `{before}` | `{after}` | {n} |"
+             for (column, before, after), n in sorted(report.formatted.items()))]
+          if report.formatted else ["None."]), "",
+        "Example: `07/12/2026` is saved as `2026-12-07`. Both mean 7 December 2026.", "",
+        f"Why slash dates are read day first: {report.slash_dates['one way']} of them only work "
+        "that way, such as `15/12/2026`, and none only work month first. "
+        f"Another {report.slash_dates['both ways']} could be read either way, such as "
+        "`07/12/2026`.", "",
+        "**Question for the client:** does `07/12/2026` in your file mean 7 December or "
+        "12 July? We read it as 7 December.", "",
+        "### Corrected: value changed", "",
+        "None. A wrong or missing value is never replaced with a guess. "
+        "It is listed under \"Could not decide\".", "",
         "## Rejected", "", *table(report.rejected), "",
         "## Could not decide", "", *table(report.undecided), ""])
 

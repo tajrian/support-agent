@@ -7,10 +7,25 @@
 
 ## Fixed
 
-- date rewritten as YYYY-MM-DD: 107 rows
-- phone rewritten as +880...: 134 rows
+### Formatted: same value, written in one style
 
-Dates with slashes are read as day/month/year.
+| Column | In the file | Saved as | Rows |
+|---|---|---|---|
+| Date | `D Mon YYYY` | `YYYY-MM-DD` | 46 |
+| Date | `DD/MM/YYYY` | `YYYY-MM-DD` | 61 |
+| Phone | `01XXX-XXXXXX` | `+8801XXXXXXXXX` | 48 |
+| Phone | `01XXXXXXXXX` | `+8801XXXXXXXXX` | 51 |
+| Phone | `8801XXXXXXXXX` | `+8801XXXXXXXXX` | 35 |
+
+Example: `07/12/2026` is saved as `2026-12-07`. Both mean 7 December 2026.
+
+Why slash dates are read day first: 26 of them only work that way, such as `15/12/2026`, and none only work month first. Another 31 could be read either way, such as `07/12/2026`.
+
+**Question for the client:** does `07/12/2026` in your file mean 7 December or 12 July? We read it as 7 December.
+
+### Corrected: value changed
+
+None. A wrong or missing value is never replaced with a guess. It is listed under "Could not decide".
 
 ## Rejected
 

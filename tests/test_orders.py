@@ -1,3 +1,5 @@
+import csv
+import re
 import unittest
 from datetime import date
 from pathlib import Path
@@ -82,6 +84,23 @@ class RealFile(unittest.TestCase):
     def test_ord_2001_has_a_different_owner_in_each_brand(self):
         self.assertEqual(self.by_key["aurora", "ORD-2001"].phone, "+8801711000001")
         self.assertEqual(self.by_key["bytekart", "ORD-2001"].phone, "+8801711000003")
+
+    def test_formatting_never_changes_a_value(self):
+        with open(CSV, newline="", encoding="utf-8-sig") as f:
+            rows = list(csv.DictReader(f))
+        months = {"Nov": 11, "Dec": 12}
+        for raw in rows:
+            order = self.by_key[raw["tenant"], raw["order_id"]]
+            self.assertEqual(order.phone[-10:], re.sub(r"\D", "", raw["phone"])[-10:])
+            if order.order_date:
+                parts = re.split(r"[-/ ]", raw["order_date"])
+                year, month, day = parts if len(parts[0]) == 4 else reversed(parts)
+                self.assertEqual((order.order_date.year, order.order_date.month,
+                                  order.order_date.day),
+                                 (int(year), months.get(month) or int(month), int(day)))
+        self.assertEqual(sum(n for (column, *_), n in self.report.formatted.items()
+                             if column == "Date"), 107)
+        self.assertEqual(self.report.slash_dates, {"one way": 26, "both ways": 31})
 
     def test_report_has_no_phone_numbers(self):
         self.assertNotRegex(render(self.orders, self.report), r"01[3-9]\d{2}-?\d{6}")
