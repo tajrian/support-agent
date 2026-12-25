@@ -30,7 +30,9 @@ Why these styles:
 
 ## Could not decide
 
-These orders have wrong or missing information. We didn't guess the right value. They are in the database, with the problem marked.
+These orders have a wrong or missing value. We didn't guess the right one, so we left that column empty in the database and marked the order.
+
+The AI agent will have a rule for this: if a column is empty, it passes the request to the customer service team.
 
 | Line | Brand | Order | Reason |
 |---|---|---|---|
