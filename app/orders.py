@@ -174,6 +174,13 @@ def render(orders: list[Order], report: Report) -> str:
            *(f"| {column} | `{before}` | `{after}` | {n} |"
              for (column, before, after), n in sorted(report.formatted.items()))]
           if report.formatted else ["None."]), "",
+        "Why these styles:", "",
+        "- **Date:** `YYYY-MM-DD` is the international standard (ISO 8601) and can't be misread. "
+        "The database stores it as a real date, so it can sort orders and count days. By "
+        "default, Postgres would read `07/12/2026` as July 12.",
+        "- **Phone:** `+880...` is the international standard (E.164), and customer messages "
+        "use it too. We find an order by matching the phone, so both must be written the same "
+        "way.", "",
         "Example: `07/12/2026` is saved as `2026-12-07`. Both mean 7 December 2026.", "",
         f"Why slash dates are read day first: {report.slash_dates['one way']} of them only work "
         "that way, such as `15/12/2026`, and none only work month first. "
