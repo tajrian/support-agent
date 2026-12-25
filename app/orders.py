@@ -165,7 +165,7 @@ def render(orders: list[Order], report: Report) -> str:
         "# Order cleaning report", "",
         f"- Rows read: {report.rows}",
         f"- Orders loaded into the database: {len(orders)}",
-        f"- Of those, orders with something we could not decide: {flagged}",
+        f"- Of those, orders with a missing or illogical value: {flagged}",
         f"- Rows rejected: {len(report.rejected)}", "",
         "## Fixed", "",
         "### Formatted: same value, written in one style", "",
@@ -180,9 +180,10 @@ def render(orders: list[Order], report: Report) -> str:
         "use it too. We find an order by matching the phone, so both must be written the same "
         "way.", "",
         "## Rejected", "", *table(report.rejected), "",
-        "## Could not decide", "",
-        "These orders have a wrong or missing value. We didn't guess the right one, so we left "
-        "that column empty in the database and marked the order.", "",
+        "## Missing or illogical values, saved as empty (could not decide)", "",
+        "In these orders, one value is missing or makes no sense, such as a negative total. We "
+        "didn't guess the right one, so we left that column empty in the database and marked "
+        "the order.", "",
         "The AI agent will have a rule for this: if a column is empty, it passes the request to "
         "the customer service team.", "",
         *table(report.undecided), ""])

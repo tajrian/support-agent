@@ -2,7 +2,7 @@
 
 - Rows read: 185
 - Orders loaded into the database: 184
-- Of those, orders with something we could not decide: 28
+- Of those, orders with a missing or illogical value: 28
 - Rows rejected: 1
 
 ## Fixed
@@ -28,9 +28,9 @@ Why these styles:
 |---|---|---|---|
 | 182 | aurora | ORD-1010 | exact repeat of line 12 |
 
-## Could not decide
+## Missing or illogical values, saved as empty (could not decide)
 
-These orders have a wrong or missing value. We didn't guess the right one, so we left that column empty in the database and marked the order.
+In these orders, one value is missing or makes no sense, such as a negative total. We didn't guess the right one, so we left that column empty in the database and marked the order.
 
 The AI agent will have a rule for this: if a column is empty, it passes the request to the customer service team.
 
