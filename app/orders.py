@@ -45,7 +45,6 @@ class Report:
     rows: int = 0
     # (column, style in the file, our style) -> rows. The value stays the same.
     formatted: Counter = field(default_factory=Counter)
-    day_first_only: int = 0  # slash dates that can't be month first
     # Slash dates that fit both ways. We read them day first.
     to_confirm: list[tuple[int, str, str, str]] = field(default_factory=list)
     rejected: list[tuple[int, str, str, str]] = field(default_factory=list)
@@ -124,9 +123,7 @@ def clean_orders(rows) -> tuple[list[Order], Report]:
         if order_date and order_date.isoformat() != get("order_date"):
             slash = "/" in get("order_date")
             report.formatted["Date", "DD/MM/YYYY" if slash else "D Mon YYYY", "YYYY-MM-DD"] += 1
-            if slash and order_date.day > 12:
-                report.day_first_only += 1
-            elif slash and order_date.day != order_date.month:
+            if slash and order_date.day <= 12 and order_date.day != order_date.month:
                 report.to_confirm.append((line, brand, order_id, f"`{get('order_date')}` saved as "
                                           f"{order_date.day} {order_date:%B %Y}"))
 
@@ -194,9 +191,8 @@ def render(orders: list[Order], report: Report) -> str:
         "request to the brand's customer support team, who can check the real order first.", "",
         *table(report.undecided), "",
         "### Dates that can be read two ways", "",
-        "`07/12/2026` could mean 7 December or 12 July. We read the day first, because "
-        f"{report.day_first_only} other dates in the file only work that way, such as "
-        "`15/12/2026`, and none only work month first. Only the client can say for sure.", "",
+        "`07/12/2026` could mean 7 December or 12 July. We saved it as 7 December, because "
+        "the rest of the file writes the day first. The client can confirm.", "",
         *table(report.to_confirm), ""])
 
 

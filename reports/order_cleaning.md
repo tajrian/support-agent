@@ -70,7 +70,7 @@ The AI agent won't cancel, change or refund these orders by itself. It passes th
 
 ### Dates that can be read two ways
 
-`07/12/2026` could mean 7 December or 12 July. We read the day first, because 26 other dates in the file only work that way, such as `15/12/2026`, and none only work month first. Only the client can say for sure.
+`07/12/2026` could mean 7 December or 12 July. We saved it as 7 December, because the rest of the file writes the day first. The client can confirm.
 
 | Line | Brand | Order | Reason |
 |---|---|---|---|
