@@ -56,7 +56,7 @@ class Prompt(unittest.TestCase):
         order, = json.loads(self.build("Cancel it", "bytekart", THREE)["user"])["orders"]
         self.assertIn("Refused, nothing changes. The order has already shipped.",
                       order["if_cancel"])
-        self.assertIn("goes to a person", order["if_refund_request"])
+        self.assertIn("has shipped and is not delivered", order["if_refund_request"])
 
     def test_numbers_that_are_not_theirs_are_only_called_not_found(self):
         # ORD-1000 is someone else's and ORD-9999 doesn't exist.

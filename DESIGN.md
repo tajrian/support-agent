@@ -36,7 +36,16 @@ Every request ends in one of three ways: do it, refuse, or human.
 
 **Refunds**
 
-7. Cash on delivery, not yet delivered: refuse, because no money was taken.
+The same rules bind the AI and staff. A person only approves or rejects what the rules
+allow. A refund reaches the approval list only if it can be approved. The rules are checked
+again at the click, with the order locked.
+
+7. Cash on delivery that was not delivered, also if cancelled: refuse, because no money was
+   taken. For a paid order that has not shipped, we ask the customer to cancel first. A paid
+   order that has shipped but is not delivered can't be refunded, and we say why. With no
+   status or no valid total, it goes to the "Needs help" list, which has no approve button.
+   Where a brand's policy is silent, staff may cancel an order that has not shipped. The
+   refund then goes to the approval list.
 8. Returns and damage claims: human, because the item's condition can't be
    checked. If the dates show the claim is in time, tell the approver.
 9. Order already cancelled before we handled it: human, because it may already
@@ -130,7 +139,7 @@ The webhook waits a few seconds for the refund result, then replies either way.
 |---|---|---|
 | `paid` | Refunded, with order, amount and reference | Closed, with history |
 | `queued`, `sending` | Your refund is being processed, no need to ask again | In progress |
-| `awaiting_decision` | A person is reviewing it; what we still need from you | Approve or reject |
+| `awaiting_decision` | A person is reviewing it; what we still need from you | The order, why a person decides, and approve or reject. If the order changed and can no longer be refunded: why, and no approve button |
 | `needs_human` | Your refund is being processed and our team is checking it | What happened, and how to settle it |
 | `rejected` | Not approved, with the reason | Closed, with history |
 

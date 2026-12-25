@@ -9,7 +9,7 @@ import httpx
 from app import db
 from app.main import create_app
 from app.orders import load_orders
-from app.refunds import open_refund
+from app.refunds import open_case, open_refund
 from app.staff import read_users
 from tests.test_webhook import PACK, event
 
@@ -101,6 +101,54 @@ class Staff(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(decisions.fetchone()[0], 1)
         page = await self.http.get(f"{self.url}?result=already", auth=RINA)
         self.assertIn("someone had already handled this", page.text)
+
+    # What the rules don't allow
+
+    def make_order(self, status, payment="card", total=13600):
+        self.conn.execute("UPDATE orders SET status = %s, payment = %s, total_bdt = %s "
+                          "WHERE brand = 'aurora' AND order_id = 'ORD-2001'",
+                          (status, payment, total))
+
+    def order_status(self):
+        return self.conn.execute("SELECT status FROM orders WHERE brand = 'aurora' "
+                                 "AND order_id = 'ORD-2001'").fetchone()[0]
+
+    async def test_no_approve_button_or_click_for_a_shipped_order(self):
+        self.make_order("shipped")
+        page = (await self.http.get(self.url, auth=RINA)).text
+        self.assertIn("has shipped and is not delivered", page)
+        self.assertNotIn('value="approve"', page)
+        reply = await self.click("decide", choice="approve")
+        self.assertIn("result=blocked", reply.headers["location"])
+        self.assertEqual((self.state()[0], self.order_status()), ("awaiting_decision", "shipped"))
+
+    async def test_staff_cancel_from_the_customers_request(self):
+        for payment, status, result, refunds in (
+                ("card", "packed", "done", ["awaiting_decision"]), ("COD", "packed", "done", []),
+                ("card", "shipped", "blocked", [])):
+            with self.subTest(payment=payment, status=status):
+                self.conn.execute("DELETE FROM refunds; DELETE FROM cases")
+                self.make_order(status, payment)
+                open_case(self.conn, brand="aurora", phone="+8801711000001",
+                          order_id="ORD-2001", kind="cancel_request")
+                case = self.conn.execute("SELECT id FROM cases").fetchone()[0]
+                url = f"/staff/cases/{case}"
+                page = (await self.http.get("/staff", auth=RINA)).text
+                self.assertEqual(f"{url}/cancel" in page, result == "done")
+                self.assertIn("Can't be refunded now", page)
+                self.assertIn("Approvals (0)", page)
+                await self.click("cancel", MITU, url=url)
+                self.assertEqual(self.order_status(), status)
+                reply = await self.click("cancel", url=url)
+                self.assertIn(f"result={result}", reply.headers["location"])
+                self.assertEqual(self.order_status(),
+                                 "cancelled" if result == "done" else status)
+                self.assertEqual([r[0] for r in self.conn.execute("SELECT state FROM refunds")],
+                                 refunds)
+                page = (await self.http.get("/staff", auth=RINA)).text
+                self.assertIn(f"Approvals ({len(refunds)})", page)
+                self.assertEqual(self.conn.execute("SELECT count(*) FROM cases WHERE id = %s "
+                    "AND closed_at IS NULL", (case,)).fetchone()[0], result == "blocked")
 
     # Unclear refunds
 

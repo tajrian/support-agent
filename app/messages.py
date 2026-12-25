@@ -10,7 +10,7 @@ from app.actions import (ADDRESS_LENGTH, Decision, cancel, change_address, read_
                          refund_text)
 from app.db import find_order, list_orders
 from app.prompt import build_prompt, find_problems
-from app.refunds import APPROVAL_ABOVE_BDT, audit, open_case, open_refund
+from app.refunds import APPROVAL_ABOVE_BDT, audit, open_case, open_refund, refund_block
 from app.replies import reply_language, say, status_name
 from app.screen import find_dangers, plain
 
@@ -210,7 +210,7 @@ def _run(conn, message, decision: Decision, before, lang, late) -> tuple[str, di
         numbers = {n.lstrip("0") for n in re.findall(r"\d+", plain(said))}
         named = decision.order_id and decision.order_id[4:].lstrip("0") in numbers
         return _refund(conn, brand, phone, Note("refund", decision.order_id if named else None),
-                       text, lang)
+                       text, lang, late=late, can_cancel=True)
 
     waiting = before["action"] if before and before["action"]["type"] == "confirm" else {}
     if waiting.get("confirm") != decision.action:
@@ -290,17 +290,26 @@ def answer(conn, brand: str, phone: str, note: Note, text: str) -> tuple[str, di
 REASON = {
     # The same whether the order is someone else's or doesn't exist.
     "not_found": "No order with this number was found for the customer's phone number.",
-    "no_money_taken": "It is cash on delivery and not delivered yet, so nothing was paid.",
-    "human": "The order total is missing from our records, so a person must check it.",
+    "no_money_taken": "It is cash on delivery and was not delivered, so nothing was paid.",
+    "on_the_way": "It has shipped and is not delivered yet, so it can't be refunded.",
+    "not_cancelled": "It has not shipped, so it must be cancelled before a refund.",
+    "no_status": "The order's status is missing from our records, so a person must check it.",
+    "no_total": "The order total is missing from our records, so a person must check it.",
 }
 
 
-def _refund(conn, brand, phone, note, text, lang):
+def _refund(conn, brand, phone, note, text, lang, *, late=False, can_cancel=False):
+    """`can_cancel` is set only when the AI has read the message, since a yes is needed."""
     # "Refund everything" must never start anything, so the order has to be named.
     if not note.order_id:
         return say(lang, "refund_which_order"), {
             "type": "ask_order_number",
             "reason": "A refund is only looked at for one named order, and none was named."}
+    order = find_order(conn, brand=brand, phone=phone, order_id=note.order_id)
+    if can_cancel and order and refund_block(order) == "not_cancelled":
+        # Money goes back only for a cancelled order, so ask about the cancel first.
+        return cancel(conn, brand=brand, phone=phone, order_id=order.order_id, text=text,
+                      lang=lang, late=late, confirmed=False, for_refund=True)
     outcome = open_refund(conn, brand=brand, phone=phone, order_id=note.order_id, reason=text)
     action = {"type": "refund_request", "result": outcome.result, "order_id": note.order_id,
               "reason": REASON.get(outcome.result)}
@@ -311,13 +320,16 @@ def _refund(conn, brand, phone, note, text, lang):
         return say(lang, "refund_not_found", order_id=note.order_id), action
     if outcome.result == "no_money_taken":
         return say(lang, "refund_no_money_taken", order_id=note.order_id), action
-    if outcome.result == "human":
+    if outcome.result == "on_the_way":
+        return say(lang, "refund_on_the_way", order_id=note.order_id), action
+    if outcome.result in ("no_total", "no_status", "not_cancelled"):
+        # A person looks at the situation. There is nothing to approve yet.
         open_case(conn, brand=brand, phone=phone, order_id=note.order_id,
-                  kind="refund_without_valid_total")
+                  kind="refund_without_valid_total" if outcome.result == "no_total"
+                  else "refund_request")
         return say(lang, "refund_to_team", order_id=note.order_id), action
     action["state"] = outcome.state
     if outcome.state == "awaiting_decision":
-        order = find_order(conn, brand=brand, phone=phone, order_id=note.order_id)
         action["reason"] = "A person must check the claim before any money is paid back."
         if order.total_bdt > APPROVAL_ABOVE_BDT:
             action["reason"] += (f" The order total is BDT {order.total_bdt:,}, and every refund "

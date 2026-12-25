@@ -1,6 +1,37 @@
 {% extends "base.html" %}
 {% block body %}
-<h1>Refunds</h1>
+<h1>Approvals ({{ approvals | length }})</h1>
+<section>
+{% if approvals %}<div class="scroll"><table>
+<thead><tr><th>Order</th><th>Brand</th><th>Item</th><th>Amount</th><th>Ordered</th><th>Status</th><th>Why you decide</th></tr></thead>
+{% for r in approvals %}
+<tr><td><a href="/staff/refunds/{{ r.id }}">{{ r.order_id }}</a></td><td>{{ r.brand }}</td><td>{{ r.item }}</td>
+<td class="money">BDT {{ "{:,}".format(r.amount_bdt) }}</td><td>{{ r.order_date or r.date_as_written or "unknown" }}</td><td>{{ r.status or "unknown" }}</td><td>{{ r.why }}</td></tr>
+{% endfor %}</table></div>{% else %}<p class="quiet">None.</p>{% endif %}
+</section>
+<h1>Needs help ({{ cases | length }})</h1>
+{% for c in cases %}
+<section{% if c.kind == "security_alert" %} class="warn"{% endif %}>
+<h2>{{ c.kind | replace("_", " ") | capitalize }}: {{ c.brand }}{% if c.order_id %}, {{ c.order_id }}{% endif %}</h2>
+<p class="quiet">{{ c.phone }}, since {{ c.created_at | when }}</p>
+{% if c.kind == "refund_order_not_found" %}<p>This phone does not match the order. The order number may be wrong, or the customer may have a new phone. Before helping, contact the customer on the phone number saved with the order, not this one.</p>{% endif %}
+{% if c.kind == "security_alert" %}<p>This number sent several messages that look like attempts to trick the assistant or see other people's data. They were blocked before reaching the AI. Check the messages: the customer may also be genuine.</p>{% endif %}
+{% if c.kind == "order_cancelled" %}<p>This order was cancelled in our records only. Stop the parcel. If it has already gone out, tell the team before the refund is settled.</p>{% endif %}
+{% if c.kind == "address_changed" %}<p>The assistant changed the address in our records only. Tell the warehouse or courier.</p>{% endif %}
+{% if c.order %}<p>{{ c.order.item }}, {% if c.order.total_bdt %}BDT {{ "{:,}".format(c.order.total_bdt) }}{% else %}total unknown{% endif %}. Ordered {{ c.order.order_date or c.order.date_as_written or "on an unknown date" }}, status {{ c.order.status or "unknown" }}, paid by {{ c.order.payment or "unknown" }}.</p>{% endif %}
+{% if c.no_refund %}<p><strong>Can't be refunded now.</strong> {{ c.no_refund }}</p>{% endif %}
+{% if c.detail %}<p>{{ c.detail }}</p>{% endif %}
+{% for m in c.messages %}<p class="said">“{{ m.body }}”</p>{% endfor %}
+<form method="post" action="/staff/cases/{{ c.id }}/close">
+<label for="case-{{ c.id }}">What was done</label>
+<textarea id="case-{{ c.id }}" name="note" rows="2" maxlength="1000" required></textarea>
+<button>Close request</button>
+{% if c.can_cancel %}<button class="second" formaction="/staff/cases/{{ c.id }}/cancel" formnovalidate>Cancel {{ c.order_id }}</button>
+<p class="quiet">Cancel only if the customer asked for it. If money was paid, the refund then appears under Approvals.</p>{% endif %}
+</form>
+</section>
+{% else %}<section><p class="quiet">None.</p></section>{% endfor %}
+<h1>Other refunds</h1>
 {% for title, refunds in groups %}
 <section>
 <h2>{{ title }} ({{ refunds | length }})</h2>
@@ -12,22 +43,4 @@
 {% endfor %}</table></div>{% else %}<p class="quiet">None.</p>{% endif %}
 </section>
 {% endfor %}
-<h1>Other requests for a person</h1>
-{% for c in cases %}
-<section{% if c.kind == "security_alert" %} class="warn"{% endif %}>
-<h2>{{ c.kind | replace("_", " ") | capitalize }}: {{ c.brand }}{% if c.order_id %}, {{ c.order_id }}{% endif %}</h2>
-<p class="quiet">{{ c.phone }}, since {{ c.created_at | when }}</p>
-{% if c.kind == "refund_order_not_found" %}<p>This phone does not match the order. The order number may be wrong, or the customer may have a new phone. Before helping, contact the customer on the phone number saved with the order, not this one.</p>{% endif %}
-{% if c.kind == "security_alert" %}<p>This number sent several messages that look like attempts to trick the assistant or see other people's data. They were blocked before reaching the AI. Check the messages: the customer may also be genuine.</p>{% endif %}
-{% if c.kind == "order_cancelled" %}<p>The assistant cancelled this order in our records only. Stop the parcel. If it has already gone out, tell the team before the refund is settled.</p>{% endif %}
-{% if c.kind == "address_changed" %}<p>The assistant changed the address in our records only. Tell the warehouse or courier.</p>{% endif %}
-{% if c.detail %}<p>{{ c.detail }}</p>{% endif %}
-{% for m in c.messages %}<p class="said">“{{ m.body }}”</p>{% endfor %}
-<form method="post" action="/staff/cases/{{ c.id }}/close">
-<label for="case-{{ c.id }}">What was done</label>
-<textarea id="case-{{ c.id }}" name="note" rows="2" maxlength="1000" required></textarea>
-<button>Close request</button>
-</form>
-</section>
-{% else %}<section><p class="quiet">None.</p></section>{% endfor %}
 {% endblock %}

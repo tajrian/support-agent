@@ -13,7 +13,8 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from psycopg.rows import dict_row
 
-from app import refunds
+from app import actions, refunds
+from app.db import find_order
 from app.orders import BRANDS
 
 DHAKA = timezone(timedelta(hours=6))
@@ -21,7 +22,7 @@ EVENTS = {
     "refund_opened": "Refund request opened",
     "refund_approved": "Approved",
     "refund_rejected": "Rejected",
-    "order_cancelled": "The assistant cancelled the order",
+    "order_cancelled": "Order cancelled",
     "address_changed": "The assistant changed the address",
     "sending": "Sending to the payment service",
     "attempt_failed": "The payment service refused. Nothing was paid by this try",
@@ -37,7 +38,8 @@ EVENTS = {
 FLAGS = {"no_status": "The order has no status.", "bad_total": "The order total is not valid.",
          "bad_date": "The order date is not valid.", "bad_qty": "The quantity is not valid.",
          "bad_payment": "The payment method is not known."}
-NOTICES = {"done": "Saved.", "already": "No change: someone had already handled this."}
+NOTICES = {"done": "Saved.", "already": "No change: someone had already handled this.",
+           "blocked": "Nothing was changed: our rules don't allow this for the order as it is now."}
 
 # Autoescape matters: these pages show text that customers typed.
 pages = Environment(loader=FileSystemLoader(Path(__file__).with_name("templates")),
@@ -112,6 +114,8 @@ def create_router(on_database, people: list[Person]) -> APIRouter:
             raise HTTPException(422, "The note contains a character that can't be saved")
         try:
             done = on_database(work, *args, **kwargs)
+        except refunds.NotAllowed:
+            return RedirectResponse(f"{back}?result=blocked", 303)
         except ValueError as error:
             raise HTTPException(422, str(error))
         return RedirectResponse(f"{back}?result={'done' if done else 'already'}", 303)
@@ -120,7 +124,8 @@ def create_router(on_database, people: list[Person]) -> APIRouter:
     def home(user: User, result: str = ""):
         brands = list(user.brands)
         refund_rows = rows(
-            "SELECT r.*, o.item FROM refunds r JOIN orders o USING (brand, order_id) "
+            "SELECT r.*, o.phone, o.item, o.order_date, o.date_as_written, o.status "
+            "FROM refunds r JOIN orders o USING (brand, order_id) "
             "WHERE r.brand = ANY(%s) AND r.state IN "
             "('awaiting_decision', 'needs_human', 'queued', 'sending') "
             "ORDER BY r.created_at LIMIT 500", brands)
@@ -132,12 +137,22 @@ def create_router(on_database, people: list[Person]) -> APIRouter:
                      "ORDER BY kind = 'security_alert' DESC, created_at LIMIT 500", brands)
         for case in cases:
             case["messages"] = messages_of(case["brand"], case["phone"], 3)
-        return page("home.html", user=user, notice=NOTICES.get(result), cases=cases, groups=[
+            order = case["order"] = order_of(case) if case["order_id"] else None
+            is_request = order and case["kind"] not in refunds.TASKS
+            case["can_cancel"] = is_request and not actions.staff_cancel_block(order)
+            case["no_refund"] = is_request and refunds.BLOCKED.get(refunds.refund_block(order))
+        for refund in refund_rows:
+            refund["why"] = refunds.approval_reason(order_of(refund))
+        approvals = [r for r in refund_rows if r["state"] == "awaiting_decision"]
+        return page("home.html", user=user, notice=NOTICES.get(result), cases=cases,
+                    approvals=approvals, groups=[
             ("Check the payment records", [r for r in refund_rows if r["state"] == "needs_human"]),
-            ("Waiting for a decision",
-             [r for r in refund_rows if r["state"] == "awaiting_decision"]),
             ("Being paid", [r for r in refund_rows if r["state"] in ("queued", "sending")]),
             ("Last 20 closed", closed)])
+
+    def order_of(row):
+        return on_database(find_order, brand=row["brand"], phone=row["phone"],
+                           order_id=row["order_id"])
 
     def messages_of(brand, phone, limit):
         return rows("SELECT sent_at, body, reply FROM messages WHERE brand = %s AND phone = %s "
@@ -155,12 +170,15 @@ def create_router(on_database, people: list[Person]) -> APIRouter:
         warnings = [FLAGS.get(flag, flag) for flag in refund["flags"]]
         if refund["status"] == "cancelled" and refund["state"] == "awaiting_decision":
             warnings.append("This order is cancelled. Check that it wasn't already refunded.")
+        order = order_of(refund)
+        block = refunds.refund_block(order)
         history = rows("SELECT at, actor, event, detail FROM audit_log "
                        "WHERE brand = %s AND order_id = %s ORDER BY id",
                        refund["brand"], refund["order_id"])
         return page("refund.html", user=user, refund=refund, warnings=warnings, history=history,
                     messages=messages_of(refund["brand"], refund["phone"], 20),
-                    notice=NOTICES.get(result))
+                    notice=NOTICES.get(result), blocked=refunds.BLOCKED.get(block),
+                    why=refunds.approval_reason(order))
 
     @router.post("/refunds/{refund_id}/decide")
     def decide(refund_id: int, user: User, choice: Annotated[str, Form()], note: Note = ""):
@@ -179,6 +197,11 @@ def create_router(on_database, people: list[Person]) -> APIRouter:
     @router.post("/cases/{case_id}/close")
     def close(case_id: int, user: User, note: Note = ""):
         return change(refunds.close_case, case_id, who=user.name, brands=user.brands,
+                      note=note, back="/staff")
+
+    @router.post("/cases/{case_id}/cancel")
+    def cancel_order(case_id: int, user: User, note: Note = ""):
+        return change(actions.cancel_from_case, case_id, who=user.name, brands=user.brands,
                       note=note, back="/staff")
 
     return router

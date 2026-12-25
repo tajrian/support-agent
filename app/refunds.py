@@ -9,9 +9,52 @@ from app.db import find_order
 APPROVAL_ABOVE_BDT = 2000
 
 
+# Why an order can't be refunded, as staff are told.
+BLOCKED = {
+    "no_money_taken": "It is cash on delivery and was not delivered, so nothing was paid.",
+    "no_total": "The order total is missing, so there is no amount to pay back.",
+    "no_status": "The order's status is not known, so it can't be refunded.",
+    "not_cancelled": "The order has not shipped. It must be cancelled before it is refunded.",
+    "on_the_way": "The order has shipped and is not delivered, so it can't be refunded.",
+}
+
+
+# What we did in our records and staff must still do in the real world.
+TASKS = ("order_cancelled", "address_changed")
+
+
+class NotAllowed(Exception):
+    """Our rules don't allow it, whoever asks."""
+
+
+def refund_block(order) -> str | None:
+    """The one rule for which orders can be refunded, the same for the AI and for staff.
+
+    None means a refund is possible, not that it is due: a person may still have to approve.
+    """
+    if order.payment == "COD" and order.status not in ("delivered", None):
+        return "no_money_taken"
+    if order.total_bdt is None:
+        return "no_total"
+    return {None: "no_status", "placed": "not_cancelled", "packed": "not_cancelled",
+            "shipped": "on_the_way"}.get(order.status)
+
+
+def approval_reason(order) -> str:
+    """Why a refund that is possible still waits for a person."""
+    why = []
+    if order.total_bdt and order.total_bdt > APPROVAL_ABOVE_BDT:
+        why.append(f"It is above BDT {APPROVAL_ABOVE_BDT:,}.")
+    if order.status == "delivered":
+        why.append("It is a claim on a delivered order, so check the proof.")
+    elif not why:
+        why.append("The assistant did not cancel this order itself.")
+    return " ".join(why)
+
+
 @dataclass(frozen=True)
 class Outcome:
-    """`result` is one of: opened, exists, not_found, no_money_taken, human."""
+    """`result` is opened, exists, not_found, or why it can't be refunded: a key of BLOCKED."""
     result: str
     refund_id: int | None = None
     state: str | None = None
@@ -49,11 +92,8 @@ def open_refund(conn, *, brand: str, phone: str, order_id: str, reason: str,
                                 (brand, order.order_id)).fetchone()
         if existing:
             return Outcome("exists", *existing)
-        if order.total_bdt is None:
-            return Outcome("human")  # no trustworthy amount to pay back
-        if order.payment == "COD" and (cancelled_by_us or
-                                       order.status in ("placed", "packed", "shipped")):
-            return Outcome("no_money_taken")
+        if block := refund_block(order):
+            return Outcome(block)  # nothing for a person to approve
 
         automatic = (cancelled_by_us and not order.needs_human
                      and order.payment in ("card", "bKash")
@@ -70,13 +110,40 @@ def open_refund(conn, *, brand: str, phone: str, order_id: str, reason: str,
         return Outcome("opened", refund_id, state)
 
 
+def _lock_order(conn, refund_id: int, brands):
+    """The refund's order, locked so it can't ship or change, and the refund's state.
+
+    (None, None) if it isn't in one of these brands. Every change locks the order first,
+    so two changes can't block each other.
+    """
+    row = conn.execute(
+        "SELECT o.brand, o.phone, o.order_id FROM refunds r JOIN orders o USING (brand, order_id) "
+        "WHERE r.id = %s AND r.brand = ANY(%s) FOR UPDATE OF o",
+        (refund_id, list(brands))).fetchone()
+    if not row:
+        return None, None
+    order = find_order(conn, brand=row[0], phone=row[1], order_id=row[2])
+    return order, conn.execute("SELECT state FROM refunds WHERE id = %s",
+                               (refund_id,)).fetchone()[0]
+
+
 def decide(conn, refund_id: int, *, approve: bool, who: str, brands, note: str = "") -> bool:
     """Records a person's decision. False means it was already decided, or that
-    the refund isn't in one of this person's brands."""
+    the refund isn't in one of this person's brands.
+
+    A person can only approve what the rules allow. Otherwise it raises NotAllowed."""
     if not approve and not note.strip():
         raise ValueError("a rejection needs a reason")
-    return _by_person(conn, refund_id, "awaiting_decision", "queued" if approve else "rejected",
-                      "refund_approved" if approve else "refund_rejected", who, brands, note)
+    with conn.transaction():
+        order, state = _lock_order(conn, refund_id, brands)
+        if state != "awaiting_decision":
+            return False
+        if approve and (block := refund_block(order)):
+            raise NotAllowed(BLOCKED[block])
+        return _by_person(conn, refund_id, "awaiting_decision",
+                          "queued" if approve else "rejected",
+                          "refund_approved" if approve else "refund_rejected", who, brands, note,
+                          order_status=order.status, payment=order.payment)
 
 
 def settle(conn, refund_id: int, *, was_paid: bool, who: str, brands, note: str) -> bool:
@@ -90,7 +157,7 @@ def settle(conn, refund_id: int, *, was_paid: bool, who: str, brands, note: str)
                       "confirmed_paid" if was_paid else "settled_by_hand", who, brands, note)
 
 
-def _by_person(conn, refund_id, before, after, event, who, brands, note) -> bool:
+def _by_person(conn, refund_id, before, after, event, who, brands, note, **inputs) -> bool:
     if not who.strip():
         raise ValueError("a decision needs a name")
     with conn.transaction():
@@ -103,7 +170,7 @@ def _by_person(conn, refund_id, before, after, event, who, brands, note) -> bool
             (after, who, note.strip() or None, refund_id, before, list(brands))).fetchone()
         if row:
             audit(conn, actor=who, event=event, brand=row[0], order_id=row[1],
-                  amount_bdt=row[2], note=note.strip())
+                  amount_bdt=row[2], note=note.strip(), **inputs)
         return row is not None
 
 

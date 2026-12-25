@@ -8,7 +8,8 @@ import re
 from dataclasses import dataclass
 
 from app.db import find_order
-from app.refunds import APPROVAL_ABOVE_BDT, audit, open_case, open_refund
+from app.refunds import (APPROVAL_ABOVE_BDT, TASKS, NotAllowed, audit, close_case,
+                         open_case, open_refund, refund_block)
 from app.replies import say
 from app.screen import plain
 
@@ -66,6 +67,15 @@ def cancel_rule(order) -> tuple[str, str]:
     return HUMAN, "The brand's policy does not say whether this order can be cancelled."
 
 
+def staff_cancel_block(order) -> str | None:
+    """Why staff can't cancel it. Where a brand's policy is silent, staff may decide."""
+    if order.status in NOT_SHIPPED or cancel_rule(order)[0] == ALLOWED:
+        return None
+    return {None: "The order's status is not known, so it can't be cancelled.",
+            "cancelled": "The order is already cancelled."}.get(
+                order.status, "The order has already shipped, so it can't be cancelled.")
+
+
 def address_rule(order) -> tuple[str, str]:
     if order.needs_human:
         return HUMAN, "Some of the order's details are missing or not valid in our records."
@@ -78,15 +88,19 @@ def address_rule(order) -> tuple[str, str]:
     return HUMAN, "The brand's policy does not say whether the address can be changed."
 
 
-def cancel(conn, *, brand, phone, order_id, text, lang, late, confirmed) -> tuple[str, dict]:
-    """Cancels the order and starts its refund together, or says why not."""
+def cancel(conn, *, brand, phone, order_id, text, lang, late, confirmed,
+           for_refund=False) -> tuple[str, dict]:
+    """Cancels the order and starts its refund together, or says why not.
+
+    `for_refund` means they asked for a refund of an order that has not shipped. We then
+    always ask them about the cancel first, and say why."""
     action = {"type": "cancel", "order_id": order_id}
     order, stop = _start(conn, brand, phone, order_id, lang, late, action, "cancel_request")
     if stop:
         return stop
     result, reason = cancel_rule(order)
     action |= {"result": result, "reason": reason}
-    if result == HUMAN:
+    if result == HUMAN and (confirmed or not for_refund):
         open_case(conn, brand=brand, phone=phone, order_id=order_id, kind="cancel_request")
         return say(lang, "cancel_to_team", order_id=order_id), action
     if result == "already_cancelled":
@@ -96,20 +110,50 @@ def cancel(conn, *, brand, phone, order_id, text, lang, late, confirmed) -> tupl
         return say(lang, f"cancel_refused_{brand}", order_id=order_id), action
     if not confirmed:
         action |= {"type": "confirm", "confirm": "cancel", "result": "waiting_for_yes"}
-        return say(lang, "cancel_confirm", order_id=order_id, item=order.item), action
+        return say(lang, "refund_needs_cancel" if for_refund else "cancel_confirm",
+                   order_id=order_id, item=order.item), action
 
-    conn.execute("UPDATE orders SET status = 'cancelled' "
-                 "WHERE brand = %s AND phone = %s AND order_id = %s", (brand, phone, order_id))
-    audit(conn, actor="rules", event="order_cancelled", brand=brand, order_id=order_id,
-          phone=phone, status_before=order.status, payment=order.payment, reason=reason)
-    open_case(conn, brand=brand, phone=phone, order_id=order_id, kind="order_cancelled",
-              detail=f"It was {order.status} when the customer cancelled it.")
+    _cancel_order(conn, order, actor="rules", by="the customer", reason=reason)
     refund = open_refund(conn, brand=brand, phone=phone, order_id=order_id,
                          reason=f"The customer cancelled the order: {text}", cancelled_by_us=True)
     action |= {"result": "cancelled", "refund": refund.state or refund.result}
     after = (say(lang, "cancel_nothing_paid") if refund.result == "no_money_taken"
              else refund_text(conn, brand, order_id, lang))
     return _join(say(lang, "cancel_done", order_id=order_id), after), action
+
+
+def _cancel_order(conn, order, *, actor, by, reason) -> None:
+    """Call only with the order locked and after checking the rules."""
+    who = {"brand": order.brand, "phone": order.phone, "order_id": order.order_id}
+    conn.execute("UPDATE orders SET status = 'cancelled' WHERE brand = %(brand)s "
+                 "AND phone = %(phone)s AND order_id = %(order_id)s", who)
+    audit(conn, actor=actor, event="order_cancelled", **who, status_before=order.status,
+          payment=order.payment, reason=reason)
+    open_case(conn, **who, kind="order_cancelled",
+              detail=f"It was {order.status} when {by} cancelled it.")
+
+
+def cancel_from_case(conn, case_id: int, *, who: str, brands, note: str = "") -> bool:
+    """Staff cancel the order a customer's request is about. A refund, if money was paid,
+    then waits for approval. False means the request was already closed."""
+    with conn.transaction():
+        row = conn.execute(
+            "SELECT o.brand, o.phone, o.order_id FROM cases c JOIN orders o "
+            "USING (brand, phone, order_id) WHERE c.id = %s AND c.brand = ANY(%s) "
+            "AND c.kind <> ALL(%s) FOR UPDATE OF o", (case_id, list(brands), list(TASKS))).fetchone()
+        if not row or not close_case(conn, case_id, who=who, brands=brands,
+                                     note=note.strip() or "Cancelled the order"):
+            return False
+        customer = dict(zip(("brand", "phone", "order_id"), row))
+        order = find_order(conn, **customer)
+        if block := staff_cancel_block(order):
+            raise NotAllowed(block)
+        _cancel_order(conn, order, actor=who, by=who, reason="The customer asked for it.")
+        refund = open_refund(conn, **customer,
+                             reason=f"The customer asked to cancel. {who} cancelled the order.")
+        if refund.result == "no_total":
+            open_case(conn, **customer, kind="refund_without_valid_total")
+        return True
 
 
 def change_address(conn, *, brand, phone, order_id, address, lang, late,
@@ -212,12 +256,21 @@ def options(order, refund: str) -> dict:
     result, why = address_rule(order)
     if_address = f"{_EFFECT[result]} {why}"
 
+    block = refund_block(order)
     if refund != "none":
         if_refund = f"No second refund is started. The refund is already: {refund}."
-    elif order.total_bdt is None:
+    elif block == "no_total":
         if_refund = "It goes to a person, because the total is missing. Nothing is refunded yet."
-    elif order.payment == "COD" and order.status in ("placed", "packed", "shipped"):
+    elif block == "no_money_taken":
         if_refund = "Nothing to refund: it is cash on delivery and not delivered, so nothing was paid."
+    elif block == "on_the_way":
+        if_refund = ("Refused, nothing changes. It has shipped and is not delivered yet. A "
+                     "refund is possible only for a claim after it is delivered.")
+    elif block == "not_cancelled":
+        if_refund = ("It must be cancelled first, so the customer is asked to confirm the "
+                     "cancel. Nothing is refunded yet.")
+    elif block == "no_status":
+        if_refund = "It goes to a person, because the status is not known. Nothing is refunded yet."
     else:
         if_refund = ("It goes to a person who checks the claim. Nothing is refunded yet. "
                      + ("Nothing more is needed from the customer." if order.status == "cancelled"

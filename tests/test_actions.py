@@ -111,6 +111,38 @@ class Actions(Service):
             self.assertEqual([r[3] for r in self.refunds()],
                              ["awaiting_decision"] if payment == "bKash" else [])
 
+    async def test_refund_before_shipping_asks_to_cancel_first(self):
+        self.make()
+        await self.start_with_ai(says("", "refund_request"), says("", "cancel", None))
+        first = await self.say(1, "refund ORD-2001")
+        self.assertIn("only if you cancel it first", first["reply"])
+        self.assertEqual((self.status(), self.refunds()), ("placed", []))
+        self.assertIn("being processed", (await self.say(2, "yes"))["reply"])
+        self.assertEqual(self.refunds(), [("bytekart", "ORD-2001", 1600, "queued")])
+
+    async def test_refund_where_the_policy_is_silent_reaches_staff_after_the_yes(self):
+        self.make(brand="aurora", total=13600)
+        await self.start_with_ai(says("", "refund_request"), says("", "cancel", None))
+        first = await self.say(1, "refund ORD-2001", brand="aurora")
+        self.assertIn("only if you cancel it first", first["reply"])
+        self.assertEqual(self.cases(), [])
+        self.assertIn("who will decide", (await self.say(2, "yes", brand="aurora"))["reply"])
+        self.assertEqual((self.cases(), self.refunds()), ([("cancel_request",)], []))
+
+    async def test_refund_without_a_status_needs_help_and_is_not_for_approval(self):
+        self.make(status=None)
+        await self.start_with_ai(says("", "refund_request"))
+        self.assertIn("to our team", (await self.say(1, "refund ORD-2001"))["reply"])
+        self.assertEqual((self.cases(), self.refunds()), ([("refund_request",)], []))
+
+    async def test_refund_after_shipping_or_a_cancelled_cod_order_is_refused(self):
+        await self.start_with_ai(says("", "refund_request"))
+        for seq, status, payment, words in ((1, "shipped", "card", "can't be refunded now"),
+                                            (2, "cancelled", "COD", "no money was taken")):
+            self.make(status, payment)
+            self.assertIn(words, (await self.say(seq, "refund ORD-2001"))["reply"])
+        self.assertEqual(self.refunds(), [])
+
     async def test_no_or_another_question_drops_the_waiting_cancel(self):
         self.make()
         await self.start_with_ai(says("", "cancel"), says("Okay, I won't.", "none", None),

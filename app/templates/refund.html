@@ -7,11 +7,12 @@
 {% if refund.state == "awaiting_decision" %}
 <section>
 <h2>Decide</h2>
+{% if blocked %}<p><strong>This can't be approved now.</strong> {{ blocked }}</p>{% else %}<p>Why you decide: {{ why }}</p>{% endif %}
 <form method="post" action="/staff/refunds/{{ refund.id }}/decide">
 <label for="note">Reason</label>
 <p class="quiet">Needed to reject. The customer will be told this reason.</p>
 <textarea id="note" name="note" rows="2" maxlength="1000"></textarea>
-<button name="choice" value="approve">Approve BDT {{ "{:,}".format(refund.amount_bdt) }}</button>
+{% if not blocked %}<button name="choice" value="approve">Approve BDT {{ "{:,}".format(refund.amount_bdt) }}</button>{% endif %}
 <button name="choice" value="reject" class="second">Reject</button>
 </form>
 </section>

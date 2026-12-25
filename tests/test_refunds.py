@@ -1,4 +1,5 @@
 """Needs Postgres. A scripted payment service gives one failure at a time."""
+import time
 import unittest
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -7,8 +8,8 @@ from pathlib import Path
 import psycopg
 
 from app import db
-from app.orders import load_orders
-from app.refunds import decide, open_refund, refund_key
+from app.orders import Order, load_orders
+from app.refunds import NotAllowed, decide, open_refund, refund_block, refund_key
 from app.worker import Unavailable, Worker
 
 CSV = Path(__file__).resolve().parent.parent / "fde-data-pack" / "orders.csv"
@@ -117,7 +118,57 @@ class Opening(Refunds):
 
     def test_negative_total_goes_to_a_person_without_a_refund(self):
         self.assertEqual(open_refund(self.conn, brand="aurora", phone="01763241552",
-                                     order_id="ORD-1005", reason="x").result, "human")
+                                     order_id="ORD-1005", reason="x").result, "no_total")
+
+    def test_which_orders_can_be_refunded(self):
+        statuses = ("placed", "packed", "shipped", "delivered", "cancelled", None)
+        for payment, results in (
+                ("card", ("not_cancelled", "not_cancelled", "on_the_way", None, None, "no_status")),
+                ("COD", ("no_money_taken",) * 3 + (None, "no_money_taken", "no_status"))):
+            for status, result in zip(statuses, results):
+                with self.subTest(payment=payment, status=status):
+                    order = Order("aurora", "ORD-1", "+8801711000001", "Item", 1, 1000, None,
+                                  status, payment, None, ())
+                    self.assertEqual(refund_block(order), result)
+
+    def set_status(self, status, order_id="ORD-1005", brand="bytekart"):
+        return dict(brand=brand, order_id=order_id, phone=self.conn.execute(
+            "UPDATE orders SET status = %s WHERE brand = %s AND order_id = %s RETURNING phone",
+            (status, brand, order_id)).fetchone()[0])
+
+    def test_staff_can_not_approve_what_the_rules_block(self):
+        order = self.set_status("cancelled")
+        refund = open_refund(self.conn, **order, reason="x").refund_id
+        for status in ("placed", "packed", "shipped", None):
+            self.set_status(status)
+            with self.subTest(status), self.assertRaises(NotAllowed):
+                decide(self.conn, refund, approve=True, who="Rina", brands=["bytekart"])
+            self.assertEqual(self.state(), "awaiting_decision")
+        self.set_status("cancelled")
+        self.assertTrue(decide(self.conn, refund, approve=True, who="Rina", brands=["bytekart"]))
+
+    def test_order_that_ships_during_the_click_is_not_approved(self):
+        order = self.set_status("cancelled")
+        refund = open_refund(self.conn, **order, reason="x").refund_id
+        other = self.open()
+        with ThreadPoolExecutor(1) as pool:
+            with self.conn.transaction():
+                self.set_status("shipped")
+                click = pool.submit(decide, other, refund, approve=True, who="Rina",
+                                    brands=["bytekart"])
+                time.sleep(0.3)
+                self.assertFalse(click.done())  # it waits for the change
+            with self.assertRaises(NotAllowed):
+                click.result(5)
+        self.assertEqual(self.state(), "awaiting_decision")
+
+    def test_only_a_refund_that_can_be_approved_is_opened(self):
+        for status, result in (("placed", "not_cancelled"), ("shipped", "on_the_way"),
+                               (None, "no_status")):
+            order = self.set_status(status)
+            self.assertEqual(open_refund(self.conn, **order, reason="x").result, result)
+        self.assertEqual(self.conn.execute("SELECT count(*) FROM refunds").fetchone()[0], 0)
+        self.assertEqual(self.cancel("bytekart", "ORD-1005").state, "queued")
 
     def test_someone_elses_order_opens_nothing(self):
         other = {**SAREE, "brand": "bytekart"}

@@ -97,6 +97,7 @@ GROUND_RULES = f"""- A refund above BDT {APPROVAL_ABOVE_BDT:,} always needs a pe
 - A person checks every return or damage claim before any money is paid back.
 - An order can be refunded only once.
 - Cash on delivery that has not been delivered has nothing to refund.
+- A paid order that has not been delivered is refunded only after it is cancelled.
 - A customer who asks for a person gets one.
 - An order is cancelled, or its address changed, only after the customer confirms it."""
 

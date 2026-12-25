@@ -262,6 +262,29 @@ TEXT = {
         BANGLISH: "{order_id} cash on delivery order ebong ekhono delivery hoyni. Tai kono taka "
                   "neowa hoyni, refund korar o kichu nei.",
     },
+    "refund_on_the_way": {
+        ENGLISH: "{order_id} has shipped and isn't marked as delivered yet, so it can't be "
+                 "refunded now. Nothing has been refunded. If you already have it and there is "
+                 "a problem, reply \"human\" and our team will check.",
+        BANGLA: "{order_id} পাঠানো হয়েছে, কিন্তু ডেলিভারি হয়েছে বলে এখনো আমাদের কাছে তথ্য নেই, তাই "
+                "এখন রিফান্ড করা যাবে না। কোনো টাকা রিফান্ড করা হয়নি। পণ্যটি পেয়ে থাকলে এবং কোনো "
+                "সমস্যা থাকলে \"মানুষ\" লিখে রিপ্লাই দিন, আমাদের টিম দেখবে।",
+        BANGLISH: "{order_id} pathano hoyeche, kintu delivery hoyeche bole ekhono amader kache "
+                  "tottho nei, tai ekhon refund kora jabe na. Kono taka refund kora hoyni. "
+                  "Product ta peye thakle ebong kono somossa thakle \"manush\" likhe reply din, "
+                  "amader team dekhbe.",
+    },
+    "refund_needs_cancel": {
+        ENGLISH: "{order_id} ({item}) hasn't shipped yet. We can refund it only if you "
+                 "cancel it first. Do you want to cancel it? Reply \"yes\" to confirm. Nothing "
+                 "has been changed yet.",
+        BANGLA: "{order_id} ({item}) এখনো পাঠানো হয়নি, তাই রিফান্ডের আগে অর্ডারটি বাতিল করতে হবে। "
+                "আপনি কি এটি বাতিল করতে চান? নিশ্চিত করতে \"হ্যাঁ\" লিখুন। এখনো কোনো পরিবর্তন করা "
+                "হয়নি।",
+        BANGLISH: "{order_id} ({item}) ekhono pathano hoyni, tai refund er age order ta batil "
+                  "korte hobe. Apni ki eta batil korte chan? Nishchit korte \"yes\" likhun. "
+                  "Ekhono kono poriborton kora hoyni.",
+    },
     "refund_to_team": {
         ENGLISH: "I've passed your refund request for {order_id} to our team. Nothing has been "
                  "refunded yet.",

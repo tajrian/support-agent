@@ -73,6 +73,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 - `/webhook` is open so that it can be tested easily. Anyone who can reach it can claim any
   phone number. In real use, set `WEBHOOK_SECRET` and let only the chat platform call it.
 - If staff pay a refund outside the staff page, this system won't know about it.
+- Order statuses are loaded once and not updated from the client's system. An order that was
+  "shipped" in the export stays "shipped" here, so it can't be refunded even after it arrives.
 - If a customer writes from a new phone, a person must take over. The staff page can't start
   a refund for them.
 
