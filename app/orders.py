@@ -170,7 +170,7 @@ def render(orders: list[Order], report: Report) -> str:
         "# Order cleaning report", "",
         f"- Rows read: {report.rows}",
         f"- Orders loaded: {len(orders)}",
-        f"- Loaded but flagged, so changes go to a human: {flagged}",
+        f"- Loaded, but the support team must handle any change or refund: {flagged}",
         f"- Loaded, but the date could be read two ways: {len(report.to_confirm)}",
         f"- Rows rejected: {len(report.rejected)}", "",
         "## Fixed", "",
@@ -189,9 +189,11 @@ def render(orders: list[Order], report: Report) -> str:
         "Example: `07/12/2026` is saved as `2026-12-07`. Both mean 7 December 2026.", "",
         "## Rejected", "", *table(report.rejected), "",
         "## Could not decide", "",
-        "### Wrong or missing value: a person handles any change or refund", "",
+        "### Orders with wrong or missing information", "",
+        "The AI agent won't cancel, change or refund these orders by itself. It passes the "
+        "request to the brand's customer support team, who can check the real order first.", "",
         *table(report.undecided), "",
-        "### Date that can be read two ways: loaded day first", "",
+        "### Dates that can be read two ways", "",
         "`07/12/2026` could mean 7 December or 12 July. We read the day first, because "
         f"{report.day_first_only} other dates in the file only work that way, such as "
         "`15/12/2026`, and none only work month first. Only the client can say for sure.", "",

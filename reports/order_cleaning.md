@@ -2,7 +2,7 @@
 
 - Rows read: 185
 - Orders loaded: 184
-- Loaded but flagged, so changes go to a human: 28
+- Loaded, but the support team must handle any change or refund: 28
 - Loaded, but the date could be read two ways: 31
 - Rows rejected: 1
 
@@ -33,7 +33,9 @@ Example: `07/12/2026` is saved as `2026-12-07`. Both mean 7 December 2026.
 
 ## Could not decide
 
-### Wrong or missing value: a person handles any change or refund
+### Orders with wrong or missing information
+
+The AI agent won't cancel, change or refund these orders by itself. It passes the request to the brand's customer support team, who can check the real order first.
 
 | Line | Brand | Order | Reason |
 |---|---|---|---|
@@ -66,7 +68,7 @@ Example: `07/12/2026` is saved as `2026-12-07`. Both mean 7 December 2026.
 | 166 | greenleaf | ORD-1044 | status missing or unknown: empty |
 | 174 | greenleaf | ORD-1052 | status missing or unknown: empty |
 
-### Date that can be read two ways: loaded day first
+### Dates that can be read two ways
 
 `07/12/2026` could mean 7 December or 12 July. We read the day first, because 26 other dates in the file only work that way, such as `15/12/2026`, and none only work month first. Only the client can say for sure.
 
