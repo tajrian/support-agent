@@ -3,6 +3,7 @@
 - Rows read: 185
 - Orders loaded: 184
 - Loaded but flagged, so changes go to a human: 28
+- Loaded, but the date could be read two ways: 31
 - Rows rejected: 1
 
 ## Fixed
@@ -24,10 +25,6 @@ Why these styles:
 
 Example: `07/12/2026` is saved as `2026-12-07`. Both mean 7 December 2026.
 
-Why slash dates are read day first: 26 of them only work that way, such as `15/12/2026`, and none only work month first. Another 31 could be read either way, such as `07/12/2026`.
-
-**Question for the client:** does `07/12/2026` in your file mean 7 December or 12 July? We read it as 7 December.
-
 ## Rejected
 
 | Line | Brand | Order | Reason |
@@ -35,6 +32,8 @@ Why slash dates are read day first: 26 of them only work that way, such as `15/1
 | 182 | aurora | ORD-1010 | exact repeat of line 12 |
 
 ## Could not decide
+
+### Wrong or missing value: a person handles any change or refund
 
 | Line | Brand | Order | Reason |
 |---|---|---|---|
@@ -66,3 +65,41 @@ Why slash dates are read day first: 26 of them only work that way, such as `15/1
 | 164 | greenleaf | ORD-1042 | status missing or unknown: empty |
 | 166 | greenleaf | ORD-1044 | status missing or unknown: empty |
 | 174 | greenleaf | ORD-1052 | status missing or unknown: empty |
+
+### Date that can be read two ways: loaded day first
+
+`07/12/2026` could mean 7 December or 12 July. We read the day first, because 26 other dates in the file only work that way, such as `15/12/2026`, and none only work month first. Only the client can say for sure.
+
+| Line | Brand | Order | Reason |
+|---|---|---|---|
+| 3 | aurora | ORD-1001 | `07/12/2026` saved as 7 December 2026 |
+| 4 | aurora | ORD-1002 | `07/12/2026` saved as 7 December 2026 |
+| 14 | aurora | ORD-1012 | `05/12/2026` saved as 5 December 2026 |
+| 17 | aurora | ORD-1015 | `05/12/2026` saved as 5 December 2026 |
+| 25 | aurora | ORD-1023 | `09/12/2026` saved as 9 December 2026 |
+| 30 | aurora | ORD-1028 | `09/12/2026` saved as 9 December 2026 |
+| 32 | aurora | ORD-1030 | `07/12/2026` saved as 7 December 2026 |
+| 39 | aurora | ORD-1037 | `07/12/2026` saved as 7 December 2026 |
+| 59 | aurora | ORD-1057 | `03/12/2026` saved as 3 December 2026 |
+| 63 | bytekart | ORD-1001 | `06/12/2026` saved as 6 December 2026 |
+| 80 | bytekart | ORD-1018 | `08/12/2026` saved as 8 December 2026 |
+| 93 | bytekart | ORD-1031 | `05/12/2026` saved as 5 December 2026 |
+| 94 | bytekart | ORD-1032 | `11/12/2026` saved as 11 December 2026 |
+| 95 | bytekart | ORD-1033 | `10/12/2026` saved as 10 December 2026 |
+| 98 | bytekart | ORD-1036 | `07/12/2026` saved as 7 December 2026 |
+| 101 | bytekart | ORD-1039 | `06/12/2026` saved as 6 December 2026 |
+| 102 | bytekart | ORD-1040 | `09/12/2026` saved as 9 December 2026 |
+| 106 | bytekart | ORD-1044 | `08/12/2026` saved as 8 December 2026 |
+| 108 | bytekart | ORD-1046 | `02/12/2026` saved as 2 December 2026 |
+| 120 | bytekart | ORD-1058 | `03/12/2026` saved as 3 December 2026 |
+| 127 | greenleaf | ORD-1005 | `06/12/2026` saved as 6 December 2026 |
+| 131 | greenleaf | ORD-1009 | `07/12/2026` saved as 7 December 2026 |
+| 139 | greenleaf | ORD-1017 | `11/12/2026` saved as 11 December 2026 |
+| 146 | greenleaf | ORD-1024 | `03/12/2026` saved as 3 December 2026 |
+| 148 | greenleaf | ORD-1026 | `02/12/2026` saved as 2 December 2026 |
+| 154 | greenleaf | ORD-1032 | `03/12/2026` saved as 3 December 2026 |
+| 155 | greenleaf | ORD-1033 | `06/12/2026` saved as 6 December 2026 |
+| 158 | greenleaf | ORD-1036 | `06/12/2026` saved as 6 December 2026 |
+| 165 | greenleaf | ORD-1043 | `02/12/2026` saved as 2 December 2026 |
+| 176 | greenleaf | ORD-1054 | `06/12/2026` saved as 6 December 2026 |
+| 179 | greenleaf | ORD-1057 | `06/12/2026` saved as 6 December 2026 |

@@ -45,8 +45,9 @@ class Report:
     rows: int = 0
     # (column, style in the file, our style) -> rows. The value stays the same.
     formatted: Counter = field(default_factory=Counter)
-    # How many slash dates can only be day first, and how many fit both ways.
-    slash_dates: Counter = field(default_factory=Counter)
+    day_first_only: int = 0  # slash dates that can't be month first
+    # Slash dates that fit both ways. We read them day first.
+    to_confirm: list[tuple[int, str, str, str]] = field(default_factory=list)
     rejected: list[tuple[int, str, str, str]] = field(default_factory=list)
     undecided: list[tuple[int, str, str, str]] = field(default_factory=list)
 
@@ -123,8 +124,11 @@ def clean_orders(rows) -> tuple[list[Order], Report]:
         if order_date and order_date.isoformat() != get("order_date"):
             slash = "/" in get("order_date")
             report.formatted["Date", "DD/MM/YYYY" if slash else "D Mon YYYY", "YYYY-MM-DD"] += 1
-            if slash and order_date.day != order_date.month:
-                report.slash_dates["one way" if order_date.day > 12 else "both ways"] += 1
+            if slash and order_date.day > 12:
+                report.day_first_only += 1
+            elif slash and order_date.day != order_date.month:
+                report.to_confirm.append((line, brand, order_id, f"`{get('order_date')}` saved as "
+                                          f"{order_date.day} {order_date:%B %Y}"))
 
         order = Order(brand, order_id, phone, get("item"), qty, total,
                       order_date, status, payment, tuple(flags))
@@ -167,6 +171,7 @@ def render(orders: list[Order], report: Report) -> str:
         f"- Rows read: {report.rows}",
         f"- Orders loaded: {len(orders)}",
         f"- Loaded but flagged, so changes go to a human: {flagged}",
+        f"- Loaded, but the date could be read two ways: {len(report.to_confirm)}",
         f"- Rows rejected: {len(report.rejected)}", "",
         "## Fixed", "",
         "### Formatted: same value, written in one style", "",
@@ -182,14 +187,15 @@ def render(orders: list[Order], report: Report) -> str:
         "use it too. We find an order by matching the phone, so both must be written the same "
         "way.", "",
         "Example: `07/12/2026` is saved as `2026-12-07`. Both mean 7 December 2026.", "",
-        f"Why slash dates are read day first: {report.slash_dates['one way']} of them only work "
-        "that way, such as `15/12/2026`, and none only work month first. "
-        f"Another {report.slash_dates['both ways']} could be read either way, such as "
-        "`07/12/2026`.", "",
-        "**Question for the client:** does `07/12/2026` in your file mean 7 December or "
-        "12 July? We read it as 7 December.", "",
         "## Rejected", "", *table(report.rejected), "",
-        "## Could not decide", "", *table(report.undecided), ""])
+        "## Could not decide", "",
+        "### Wrong or missing value: a person handles any change or refund", "",
+        *table(report.undecided), "",
+        "### Date that can be read two ways: loaded day first", "",
+        "`07/12/2026` could mean 7 December or 12 July. We read the day first, because "
+        f"{report.day_first_only} other dates in the file only work that way, such as "
+        "`15/12/2026`, and none only work month first. Only the client can say for sure.", "",
+        *table(report.to_confirm), ""])
 
 
 if __name__ == "__main__":

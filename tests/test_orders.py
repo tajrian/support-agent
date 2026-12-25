@@ -100,7 +100,7 @@ class RealFile(unittest.TestCase):
                                  (int(year), months.get(month) or int(month), int(day)))
         self.assertEqual(sum(n for (column, *_), n in self.report.formatted.items()
                              if column == "Date"), 107)
-        self.assertEqual(self.report.slash_dates, {"one way": 26, "both ways": 31})
+        self.assertEqual((self.report.day_first_only, len(self.report.to_confirm)), (26, 31))
 
     def test_report_has_no_phone_numbers(self):
         self.assertNotRegex(render(self.orders, self.report), r"01[3-9]\d{2}-?\d{6}")
