@@ -127,7 +127,7 @@ def create_router(on_database, people: list[Person]) -> APIRouter:
             "WHERE r.brand = ANY(%s) AND r.state IN ('paid', 'rejected', 'settled_by_hand') "
             "ORDER BY r.id DESC LIMIT 20", brands)
         cases = rows("SELECT * FROM cases WHERE brand = ANY(%s) AND closed_at IS NULL "
-                     "ORDER BY created_at LIMIT 500", brands)
+                     "ORDER BY kind = 'security_alert' DESC, created_at LIMIT 500", brands)
         for case in cases:
             case["messages"] = messages_of(case["brand"], case["phone"], 3)
         return page("home.html", user=user, notice=NOTICES.get(result), cases=cases, groups=[

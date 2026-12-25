@@ -4,4 +4,5 @@
 !app
 !fde-data-pack/orders.csv
 !fde-data-pack/mock_payments.py
+!fde-data-pack/policies
 **/__pycache__

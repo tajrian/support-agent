@@ -53,6 +53,16 @@ Every request ends in one of three ways: do it, refuse, or human.
     it is BDT 2,000 or less, refund it without approval. Today that means
     ByteKart before shipping; other brands' prepaid cancels go to a human.
 
+## Dangerous messages
+
+- A message that looks like an attack never reaches the AI. The customer gets a neutral reply
+  that doesn't say why, and it is written to the audit log.
+- Three from one customer within an hour open one security alert on the support page.
+- After 20 messages in 10 minutes, that customer gets fixed replies without the AI.
+- One blocked message is not an incident. Leaked data or a large attack is.
+
+The numbers are our choice.
+
 ## Tables
 
 | Table | Holds | Safety rule |

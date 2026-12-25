@@ -14,10 +14,11 @@
 {% endfor %}
 <h1>Other requests for a person</h1>
 {% for c in cases %}
-<section>
+<section{% if c.kind == "security_alert" %} class="warn"{% endif %}>
 <h2>{{ c.kind | replace("_", " ") | capitalize }}: {{ c.brand }}{% if c.order_id %}, {{ c.order_id }}{% endif %}</h2>
 <p class="quiet">{{ c.phone }}, since {{ c.created_at | when }}</p>
 {% if c.kind == "refund_order_not_found" %}<p>This phone does not match the order. The order number may be wrong, or the customer may have a new phone. Before helping, contact the customer on the phone number saved with the order, not this one.</p>{% endif %}
+{% if c.kind == "security_alert" %}<p>This number sent several messages that look like attempts to trick the assistant or see other people's data. They were blocked before reaching the AI. Check the messages: the customer may also be genuine.</p>{% endif %}
 {% for m in c.messages %}<p class="said">“{{ m.body }}”</p>{% endfor %}
 <form method="post" action="/staff/cases/{{ c.id }}/close">
 <label for="case-{{ c.id }}">What was done</label>

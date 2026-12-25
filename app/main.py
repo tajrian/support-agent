@@ -4,7 +4,9 @@ import hmac
 import logging
 import os
 import time
+from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from typing import Annotated
 
 import psycopg
@@ -14,7 +16,7 @@ from fastapi.responses import JSONResponse
 from psycopg_pool import ConnectionPool, PoolTimeout
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field
 
-from app import db, messages, staff
+from app import db, messages, replies, staff
 from app.orders import BRANDS, normalise_phone
 
 log = logging.getLogger("support")
@@ -50,8 +52,14 @@ class Event(BaseModel):
 
 
 def create_app(wait_seconds: float = 3.0, sweep_seconds: float = 2.0,
-               staff_users: str | None = None, **connection) -> FastAPI:
-    """`wait_seconds` is how long a message waits for a missing earlier one."""
+               staff_users: str | None = None,
+               ai: Callable[[dict], Awaitable[str]] | None = None, ai_seconds: float = 8.0,
+               **connection) -> FastAPI:
+    """`wait_seconds` is how long a message waits for a missing earlier one.
+
+    `ai` gets the prompt and returns the reply text. Without one, or if it is slow,
+    fails or leaks something, the customer gets the fixed reply.
+    """
     people = staff.read_users(staff_users or os.environ.get("STAFF_USERS", ""))
     pool = ConnectionPool(os.environ.get("DATABASE_URL", db.LOCAL_URL), open=False,
                           min_size=1, max_size=10, timeout=5,
@@ -61,6 +69,20 @@ def create_app(wait_seconds: float = 3.0, sweep_seconds: float = 2.0,
         with pool.connection() as conn:
             return work(conn, *args, **kwargs)
 
+    async def handle(message_id):
+        result = await run_in_threadpool(
+            on_database, messages.handle, message_id, wait_seconds, use_ai=ai is not None)
+        if not isinstance(result, messages.AskAI):
+            return result
+        try:
+            text = await asyncio.wait_for(ai(result.prompt), ai_seconds)
+        except Exception as error:
+            log.warning("AI failed for message %s: %s", message_id, type(error).__name__)
+            text = None
+        return await run_in_threadpool(
+            on_database, messages.handle, message_id, wait_seconds, use_ai=True,
+            asked=replace(result, reply=text))
+
     async def sweep():
         """Finishes messages that were saved before a crash."""
         while True:
@@ -68,8 +90,7 @@ def create_app(wait_seconds: float = 3.0, sweep_seconds: float = 2.0,
                 for message_id in await run_in_threadpool(
                         on_database, messages.unfinished, wait_seconds + 2):
                     try:
-                        await run_in_threadpool(
-                            on_database, messages.handle, message_id, wait_seconds)
+                        await handle(message_id)
                     except Exception:
                         log.exception("could not finish message %s", message_id)
             except Exception:
@@ -119,15 +140,14 @@ def create_app(wait_seconds: float = 3.0, sweep_seconds: float = 2.0,
 
         give_up = time.monotonic() + wait_seconds + 5
         while True:
-            result = await run_in_threadpool(
-                on_database, messages.handle, message_id, wait_seconds)
+            result = await handle(message_id)
             if result:
                 return {"event_id": event.event_id, "repeat": repeat, **result}
             if time.monotonic() > give_up:
                 # Still saved. The sweeper will finish it.
                 return JSONResponse(
                     {"event_id": event.event_id, "repeat": repeat,
-                     "reply": "We've received your message and are still working on it.",
+                     "reply": replies.say(replies.language(event.text) or replies.ENGLISH, "pending"),
                      "action": {"type": "pending"}}, 202)
             # No thread or connection is held while waiting.
             await asyncio.sleep(0.2)

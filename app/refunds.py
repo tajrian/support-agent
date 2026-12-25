@@ -112,7 +112,8 @@ def open_case(conn, *, brand: str, phone: str, kind: str, order_id: str = "") ->
     with conn.transaction():
         opened = conn.execute(
             "INSERT INTO cases (brand, phone, order_id, kind) VALUES (%s, %s, %s, %s) "
-            "ON CONFLICT (brand, phone, order_id) WHERE closed_at IS NULL DO NOTHING RETURNING id",
+            "ON CONFLICT (brand, phone, order_id, (kind = 'security_alert')) "
+            "WHERE closed_at IS NULL DO NOTHING RETURNING id",
             (brand, phone, order_id, kind)).fetchone()
         if opened:
             audit(conn, actor="rules", event="case_opened", brand=brand,

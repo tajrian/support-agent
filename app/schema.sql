@@ -83,9 +83,11 @@ CREATE TABLE IF NOT EXISTS cases (
     closed_by  text
 );
 
--- Writing again updates the open case instead of opening another.
-CREATE UNIQUE INDEX IF NOT EXISTS one_open_case ON cases (brand, phone, order_id)
-    WHERE closed_at IS NULL;
+-- Writing again keeps the open case instead of opening another. A security alert is
+-- counted apart, so it can't hide a customer's request for a person, or the reverse.
+DROP INDEX IF EXISTS one_open_case;
+CREATE UNIQUE INDEX IF NOT EXISTS one_open_case_or_alert
+    ON cases (brand, phone, order_id, (kind = 'security_alert')) WHERE closed_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS audit_log (
     id        bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
