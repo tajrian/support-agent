@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Policies{% endblock %}
+{% set words = {"before_shipping": "Before shipping", "before_delivery": "Before delivery", "ask_person": "A person decides"} %}
+{% set names = {"cancel_prepaid": "Cancel a prepaid order", "cancel_cod": "Cancel a cash on delivery order", "address_change": "Change the address"} %}
+{% block body %}
+{% for brand, versions in known.items() %}
+<h1 id="{{ brand }}">{{ brand | capitalize }} policy</h1>
+{% for p in versions %}
+<section>
+<h2>Version {{ p.version }}{% if p.version == in_force[brand] %}: in force today{% elif p.starts_on > today %}: starts {{ p.starts_on }}{% endif %}</h2>
+<p class="quiet">Starts on {{ p.starts_on }}. Added by {{ p.added_by }}.</p>
+<p>{% for key, name in names.items() %}{{ name }}: <strong>{{ words[p[key]] | lower }}</strong>{% if not loop.last %}. {% endif %}{% endfor %}</p>
+<details><summary>Text</summary><p class="said">{{ p.body }}</p></details>
+</section>
+{% endfor %}
+<section>
+<h2>Add a version</h2>
+<p class="quiet">Old versions stay. To correct one, add another with the same start date: the newer one counts. Change the text and the rules together, so the assistant says what the system does.</p>
+<form method="post" action="/staff/policies/{{ brand }}">
+<input type="hidden" name="after" value="{{ versions[0].version }}">
+<label for="{{ brand }}-date">Starts on</label>
+<input type="date" id="{{ brand }}-date" name="starts_on" min="{{ today }}" required>
+{% for key, name in names.items() %}
+<label for="{{ brand }}-{{ key }}">{{ name }}</label>
+<select id="{{ brand }}-{{ key }}" name="{{ key }}">{% for c in choices[key] %}<option value="{{ c }}"{% if c == versions[0][key] %} selected{% endif %}>{{ words[c] }}</option>{% endfor %}</select>
+{% endfor %}
+<label for="{{ brand }}-body">Text</label>
+<textarea id="{{ brand }}-body" name="body" rows="10" maxlength="20000" required>{{ versions[0].body }}</textarea>
+<button>Add version {{ versions[0].version + 1 }}</button>
+</form>
+</section>
+{% endfor %}
+{% endblock %}

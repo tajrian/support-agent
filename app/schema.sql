@@ -90,6 +90,9 @@ CREATE TABLE IF NOT EXISTS refunds (
     FOREIGN KEY (brand, order_id) REFERENCES orders
 );
 
+-- The policy version in force when the refund was opened.
+ALTER TABLE refunds ADD COLUMN IF NOT EXISTS policy_version integer;
+
 CREATE INDEX IF NOT EXISTS refunds_to_do ON refunds (next_try_at)
     WHERE state IN ('queued', 'sending');
 
@@ -116,6 +119,20 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_open_request
     ON cases (brand, phone, order_id, (kind = 'security_alert'))
     WHERE closed_at IS NULL AND kind NOT IN ('order_cancelled', 'address_changed');
 
+-- Each brand's policy text and the rules our code follows. A change is a new version.
+CREATE TABLE IF NOT EXISTS policies (
+    brand          text        NOT NULL,
+    version        integer     NOT NULL,
+    starts_on      date        NOT NULL,
+    body           text        NOT NULL,
+    cancel_prepaid text        NOT NULL,
+    cancel_cod     text        NOT NULL,
+    address_change text        NOT NULL,
+    added_by       text        NOT NULL,
+    added_at       timestamptz NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY (brand, version)
+);
+
 CREATE TABLE IF NOT EXISTS audit_log (
     id        bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     at        timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -135,4 +152,7 @@ CREATE OR REPLACE TRIGGER audit_log_is_append_only BEFORE UPDATE OR DELETE ON au
     FOR EACH ROW EXECUTE FUNCTION refuse_change();
 
 CREATE OR REPLACE TRIGGER addresses_are_never_edited BEFORE UPDATE ON addresses
+    FOR EACH ROW EXECUTE FUNCTION refuse_change();
+
+CREATE OR REPLACE TRIGGER policies_are_never_edited BEFORE UPDATE OR DELETE ON policies
     FOR EACH ROW EXECUTE FUNCTION refuse_change();

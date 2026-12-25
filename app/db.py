@@ -11,6 +11,7 @@ import psycopg
 from psycopg.rows import class_row
 
 from app.orders import Order, load_orders, normalise_phone
+from app.policies import add_first_versions
 
 LOCAL_URL = "postgresql://support:localdev@127.0.0.1:5432/support"
 SCHEMA = Path(__file__).with_name("schema.sql")
@@ -27,6 +28,7 @@ def create_tables(conn) -> None:
         # One at a time, so two copies of the service can start together.
         conn.execute("SELECT pg_advisory_xact_lock(20261223)")
         conn.execute(SCHEMA.read_text(encoding="utf-8"))
+        add_first_versions(conn)
 
 
 def save_orders(conn, orders) -> int:

@@ -1,6 +1,6 @@
 # Load test
 
-Run on 25 Dec 2026, 10:25 PM (Dhaka) with `python load_test.py` against http://127.0.0.1:8200, over HTTP, with the unmodified payment mock.
+Run on 25 Dec 2026, 10:38 PM (Dhaka) with `python load_test.py` against http://127.0.0.1:8200, over HTTP, with the unmodified payment mock.
 
 **Everything passed.**
 
@@ -21,9 +21,9 @@ Run on 25 Dec 2026, 10:25 PM (Dhaka) with `python load_test.py` against http://1
 
 | | |
 |---|---|
-| In the middle | 129 ms |
-| 95 of 100 are faster than | 151 ms |
-| Slowest | 152 ms |
-| All 50 answered in | 158 ms |
+| In the middle | 121 ms |
+| 95 of 100 are faster than | 147 ms |
+| Slowest | 148 ms |
+| All 50 answered in | 151 ms |
 
 No real AI is connected, so its time is not included. Customers will wait longer once it is.

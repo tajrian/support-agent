@@ -21,6 +21,7 @@
   .quiet { color: #525c6c; }
   .said { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
   label { display: block; font-weight: 600; margin-bottom: .25rem; }
+  select, input[type=date] { font: inherit; padding: .4rem; border: 1px solid #8a94a4; border-radius: 6px; margin-bottom: .75rem; }
   textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .5rem; border: 1px solid #8a94a4; border-radius: 6px; }
   button { font: inherit; font-weight: 600; padding: .5rem 1rem; margin: .5rem .5rem 0 0; border: 1px solid #1d4f91; border-radius: 6px; background: #1d4f91; color: #fff; cursor: pointer; }
   button.second { background: #fff; color: #1d4f91; }
@@ -29,7 +30,7 @@
 </style>
 </head>
 <body><main>
-<header><a href="/staff">All refunds</a><span>{{ user.name }}: {{ user.brands | join(", ") }}</span></header>
+<header><span><a href="/staff">All refunds</a> &nbsp; <a href="/staff/policies">Policies</a></span><span>{{ user.name }}: {{ user.brands | join(", ") }}</span></header>
 {% if notice %}<section class="notice" role="status">{{ notice }}</section>{% endif %}
 {% block body %}{% endblock %}
 </main></body>

@@ -6,20 +6,15 @@ number, another customer's order or another brand's policy, so it can't leak the
 import json
 import re
 from datetime import date
-from pathlib import Path
 
 from app.actions import options
 from app.claims import claims
 from app.db import list_orders
 from app.orders import BRANDS
+from app.policies import policy_on
 from app.refunds import APPROVAL_ABOVE_BDT
 from app.replies import BANGLA, BANGLISH, ENGLISH, reply_language
 from app.screen import plain
-
-POLICIES = Path(__file__).resolve().parent.parent / "fde-data-pack" / "policies"
-
-# Read at start-up, so a missing file is noticed at once.
-POLICY = {brand: (POLICIES / f"{brand}.md").read_text("utf-8").strip() for brand in BRANDS}
 
 REFUND_STATE = {
     "awaiting_decision": "waiting for a person to decide", "rejected": "not approved",
@@ -112,6 +107,7 @@ def build_prompt(conn, *, brand: str, phone: str, text: str, sent_on: date,
     """
     if brand not in BRANDS:
         raise ValueError("unknown brand")
+    policy = policy_on(conn, brand, sent_on)
     lang = lang or reply_language(conn, brand=brand, phone=phone, text=text)
     refunds = dict(conn.execute(
         "SELECT r.order_id, r.state FROM refunds r JOIN orders o USING (brand, order_id) "
@@ -123,12 +119,12 @@ def build_prompt(conn, *, brand: str, phone: str, text: str, sent_on: date,
                        "total_bdt": o.total_bdt,
                        "order_date": o.order_date and o.order_date.isoformat(),
                        "status": o.status, "payment": o.payment, "refund": refund,
-                       **options(o, refund)})
+                       **options(o, refund, policy)})
     missing = order_numbers(text) - {n for o in orders for n in order_numbers(o["order_id"])}
     return {
         "reply_language": lang,
         "system": RULES.format(brand=brand, language=LANGUAGE_RULE[lang],
-                               ground_rules=GROUND_RULES, policy=POLICY[brand]),
+                               ground_rules=GROUND_RULES, policy=policy.body),
         "user": json.dumps({"today": sent_on.isoformat(), "orders": orders,
                             "orders_not_found": sorted(f"ORD-{n}" for n in missing),
                             "waiting_for_yes": waiting, "previous": previous,

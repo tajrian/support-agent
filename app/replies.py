@@ -183,7 +183,12 @@ TEXT = {
                   "peye thakle delivery nite osshikar korte paren. Ar peye thakle return er "
                   "onurodh korte paren.",
     },
-    "cancel_refused_greenleaf": {
+    "cancel_refused_shipped": {
+        ENGLISH: "{order_id} has already shipped, so it can't be cancelled.",
+        BANGLA: "{order_id} পাঠানো হয়ে গেছে, তাই এটি আর বাতিল করা যাবে না।",
+        BANGLISH: "{order_id} pathano hoye geche, tai eta ar batil kora jabe na.",
+    },
+    "cancel_refused_delivered": {
         ENGLISH: "{order_id} has already been delivered, so it can't be cancelled.",
         BANGLA: "{order_id} ডেলিভারি হয়ে গেছে, তাই এটি আর বাতিল করা যাবে না।",
         BANGLISH: "{order_id} delivery hoye geche, tai eta ar batil kora jabe na.",

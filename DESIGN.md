@@ -28,6 +28,8 @@ Every request ends in one of three ways: do it, refuse, or human.
 
 **Cancel and address change**
 
+These two come from the brand's policy version. This is version 1:
+
 4. ByteKart: allowed before shipping, refused after.
 5. GreenLeaf: cash-on-delivery orders can be cancelled before delivery.
 6. Anything a brand's policy does not cover: human.
@@ -111,6 +113,23 @@ requests. It never cancels an order or changes an address.
 
 All of these are told in the customer's language.
 
+## Policy changes
+
+- A version holds the text the AI reads and the rules our code follows: when a prepaid order, a
+  cash order and an address may be changed. They change together, so the assistant can't say
+  one thing while the code does another.
+- Staff add a version with a start date on the support page. No redeploy is needed. It can't
+  start in the past, because decisions were already made then.
+- The version in force on the day the customer wrote decides. A "yes" is checked again by the
+  version on the day of the "yes". When staff cancel an order, today's version counts.
+- Versions are never edited or deleted. A newer one with the same start date is a correction
+  and wins. If two people save at once, the second is told to look first.
+- The version is saved with every reply, refund, cancel and address change. The webhook returns
+  it as `policy_version`; the customer's text doesn't mention it.
+- No version can change the limits: approval above BDT 2,000, one refund per order, and which
+  orders can be refunded at all.
+- Version 1 is the client's file. It starts on the latest date written in it.
+
 ## Dangerous messages
 
 - A message that looks like an attack never reaches the AI. The customer gets a neutral reply
@@ -133,6 +152,7 @@ The numbers are our choice.
 | `messages` | Each message and its reply | Brand + `event_id` is unique |
 | `cases` | Work for a human: open or closed | One open request per order; each cancel or address change is its own task |
 | `refunds` | Amount, state, fixed key, attempts, who decided | One per brand and order |
+| `policies` | Each version of a brand's text and rules, with its start date and who added it | Only added to |
 | `audit_log` | Who or what decided, from which inputs, when | Only added to |
 
 ## Refund states
@@ -166,6 +186,8 @@ Staff log in by name and see only their own brands. Their page has three parts:
 - **Needs help**: everything else for a person, with the order and why it can't be refunded
   now. Staff can cancel an order here if it has not shipped.
 - **Other refunds**: payments to check, refunds being paid, and the last 20 closed.
+
+A second page, **Policies**, shows every version and adds new ones.
 
 | State | Customer is told | Support page shows |
 |---|---|---|
@@ -219,7 +241,6 @@ evaluation notices. The results are in `reports/evaluation.md`.
 ## Not built yet
 
 - Connection to a real AI, and a second one for when it is down. Tests use a pretend one.
-- Policy versions with start dates, and the version recorded with each decision.
 - Running the evaluation on a real AI, with its cost and time per message.
 - CI, rollback and the cloud deployment.
 - Telling the customer about a decision before they write again. The webhook can only reply.

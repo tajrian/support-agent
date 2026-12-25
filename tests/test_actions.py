@@ -8,6 +8,7 @@ import psycopg
 from app import db
 from app.actions import ALLOWED, HUMAN, REFUSED, address_rule, cancel_rule, read_answer
 from app.orders import Order
+from app.policies import FIRST
 from tests.test_webhook import Service, event, says
 
 NEW = "House 7, Road 11, Banani"
@@ -28,7 +29,7 @@ class Rules(unittest.TestCase):
                 ("aurora", "COD", (HUMAN,) * 4)):
             for status, result in zip(("placed", "packed", "shipped", "delivered"), results):
                 with self.subTest(brand=brand, payment=payment, status=status):
-                    self.assertEqual(cancel_rule(order(brand, status, payment))[0], result)
+                    self.assertEqual(cancel_rule(order(brand, status, payment), FIRST[brand])[0], result)
 
     def test_address(self):
         for brand, status, result in (
@@ -36,12 +37,12 @@ class Rules(unittest.TestCase):
                 ("bytekart", "shipped", REFUSED), ("bytekart", "delivered", REFUSED),
                 ("greenleaf", "placed", HUMAN), ("aurora", "placed", HUMAN)):
             with self.subTest(brand=brand, status=status):
-                self.assertEqual(address_rule(order(brand, status))[0], result)
+                self.assertEqual(address_rule(order(brand, status), FIRST[brand])[0], result)
 
     def test_bad_order_data_goes_to_a_person(self):
         for rule in (cancel_rule, address_rule):
-            self.assertEqual(rule(order(status=None, flags=("no_status",)))[0], HUMAN)
-            self.assertEqual(rule(order(flags=("bad_total",)))[0], HUMAN)
+            self.assertEqual(rule(order(status=None, flags=("no_status",)), FIRST["bytekart"])[0], HUMAN)
+            self.assertEqual(rule(order(flags=("bad_total",)), FIRST["bytekart"])[0], HUMAN)
 
     def test_ai_answers(self):
         fenced = read_answer(f"```json\n{says('Hi', 'cancel', 'ord ২০০১')}\n```")

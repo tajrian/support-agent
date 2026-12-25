@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from psycopg.types.json import Jsonb
 
 from app.db import find_order
+from app.policies import policy_on, today
 
 APPROVAL_ABOVE_BDT = 2000
 
@@ -71,12 +72,13 @@ def refund_key(brand: str, order_id: str) -> str:
 
 
 def open_refund(conn, *, brand: str, phone: str, order_id: str, reason: str,
-                cancelled_by_us: bool = False) -> Outcome:
+                cancelled_by_us: bool = False, policy_version: int | None = None) -> Outcome:
     """Starts the only refund this order can ever have.
 
     `cancelled_by_us` means our code has just cancelled the order because the
     brand's policy allows it. Only that can skip approval. Call this in the same
-    transaction as the cancel.
+    transaction as the cancel. `policy_version` is the one the request was judged by. If
+    it isn't given, today's is recorded.
     """
     with conn.transaction():
         # Lock the order, so a cancel and a refund can't pass each other.
@@ -99,14 +101,17 @@ def open_refund(conn, *, brand: str, phone: str, order_id: str, reason: str,
                      and order.payment in ("card", "bKash")
                      and order.total_bdt <= APPROVAL_ABOVE_BDT)
         state = "queued" if automatic else "awaiting_decision"
+        policy_version = policy_version or policy_on(conn, brand, today()).version
         refund_id = conn.execute(
             "INSERT INTO refunds (brand, order_id, amount_bdt, reason, state, idempotency_key, "
-            "decided_by) VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            "decided_by, policy_version) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
             (brand, order.order_id, order.total_bdt, reason, state,
-             refund_key(brand, order.order_id), "rule 15" if automatic else None)).fetchone()[0]
+             refund_key(brand, order.order_id), "rule 15" if automatic else None,
+             policy_version)).fetchone()[0]
         audit(conn, actor="rules", event="refund_opened", brand=brand, order_id=order.order_id,
               state=state, amount_bdt=order.total_bdt, reason=reason, phone=order.phone,
-              order_status=order.status, payment=order.payment, flags=list(order.flags))
+              order_status=order.status, payment=order.payment, flags=list(order.flags),
+              policy_version=policy_version)
         return Outcome("opened", refund_id, state)
 
 
@@ -166,11 +171,11 @@ def _by_person(conn, refund_id, before, after, event, who, brands, note, **input
             "UPDATE refunds SET state = %s, decided_by = %s, decision_note = %s, "
             "next_try_at = clock_timestamp() "
             "WHERE id = %s AND state = %s AND brand = ANY(%s) "
-            "RETURNING brand, order_id, amount_bdt",
+            "RETURNING brand, order_id, amount_bdt, policy_version",
             (after, who, note.strip() or None, refund_id, before, list(brands))).fetchone()
         if row:
             audit(conn, actor=who, event=event, brand=row[0], order_id=row[1],
-                  amount_bdt=row[2], note=note.strip(), **inputs)
+                  amount_bdt=row[2], note=note.strip(), policy_version=row[3], **inputs)
         return row is not None
 
 

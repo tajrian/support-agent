@@ -38,6 +38,7 @@
 <tr><th>Request</th><td class="said">{{ refund.reason }}</td></tr>
 <tr><th>Item</th><td>{{ refund.item }}, quantity {{ refund.qty or "unknown" }}</td></tr>
 <tr><th>Order</th><td>{{ refund.status or "status unknown" }}, ordered {% if refund.order_date %}{{ refund.order_date }}{% elif refund.date_as_written %}{{ refund.date_as_written }} (as written in the file, exact day not certain){% else %}on an unknown date{% endif %}, {{ refund.payment or "payment unknown" }}</td></tr>
+<tr><th>Policy</th><td>{% if refund.policy_version %}version {{ refund.policy_version }} (<a href="/staff/policies#{{ refund.brand }}">see it</a>){% else %}not recorded{% endif %}</td></tr>
 <tr><th>Customer</th><td>{{ refund.phone }}</td></tr>
 </table></div>
 </section>

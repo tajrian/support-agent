@@ -1,7 +1,7 @@
 """Saves each message once and handles it once, in the order the customer sent it."""
 import re
 from dataclasses import dataclass
-from datetime import timedelta, timezone
+from datetime import timedelta
 
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
@@ -9,6 +9,7 @@ from psycopg.types.json import Jsonb
 from app.actions import (ADDRESS_LENGTH, Decision, cancel, change_address, read_answer,
                          refund_text)
 from app.db import find_order, list_orders
+from app.policies import DHAKA, policy_on
 from app.prompt import build_prompt, find_problems
 from app.refunds import APPROVAL_ABOVE_BDT, audit, open_case, open_refund, refund_block
 from app.replies import reply_language, say, status_name
@@ -19,7 +20,6 @@ STUCK_SECONDS = 30
 # Per customer and brand. Our own choice; the assignment gives no numbers.
 ALERT_AFTER, ALERT_WINDOW = 3, timedelta(hours=1)
 AI_MESSAGES, AI_WINDOW = 20, timedelta(minutes=10)
-DHAKA = timezone(timedelta(hours=6))
 
 
 class EventConflict(Exception):
@@ -106,12 +106,14 @@ def handle(conn, message_id: int, wait_seconds: float, *, use_ai: bool = False,
         if message["seq"] > latest + 1 and (not message["waited"] or state["earlier"]):
             return None
 
+        # The policy on the day they wrote, also if we handle it later.
+        policy = policy_on(conn, who["brand"], message["sent_at"].astimezone(DHAKA).date())
         late = message["seq"] < latest  # must not override what is newer
         dangers = find_dangers(message["body"])
         if use_ai and not dangers:
             prompt, before = _prepare(conn, message)
             if asked:
-                reply, action = _finish(conn, message, asked, prompt, before, late)
+                reply, action = _finish(conn, message, asked, prompt, before, late, policy)
             elif _too_many(conn, message):
                 reply, action = _to_person(conn, message, prompt["reply_language"],
                                            ["too_many_messages"])
@@ -119,7 +121,7 @@ def handle(conn, message_id: int, wait_seconds: float, *, use_ai: bool = False,
                 return AskAI(prompt)
         else:
             reply, action = answer(conn, who["brand"], who["phone"], understand(message["body"]),
-                                   message["body"])
+                                   message["body"], policy)
             action["written_by"] = "fixed"
         if dangers:
             # The AI never sees this message. A real request inside it was still handled
@@ -128,7 +130,7 @@ def handle(conn, message_id: int, wait_seconds: float, *, use_ai: bool = False,
             if action["type"] in ("none", "ask_order_number"):
                 reply = say(reply_language(conn, **who, text=message["body"]), "own_orders_only")
             _log_danger(conn, message, dangers)
-        action["late"] = late
+        action |= {"late": late, "policy_version": policy.version}
         cur.execute("UPDATE messages SET handled_at = clock_timestamp(), reply = %s, action = %s "
                     "WHERE id = %s", (reply, Jsonb(action), message_id))
         return {"reply": reply, "action": action}
@@ -158,7 +160,7 @@ def _prepare(conn, message) -> tuple[dict, dict | None]:
     return prompt, before
 
 
-def _finish(conn, message, asked, prompt, before, late) -> tuple[str, dict]:
+def _finish(conn, message, asked, prompt, before, late, policy) -> tuple[str, dict]:
     """Does what the AI asked for, if our rules allow it. The AI only words general answers."""
     lang = prompt["reply_language"]
     decision = read_answer(asked.reply) if asked.reply is not None else None
@@ -167,10 +169,10 @@ def _finish(conn, message, asked, prompt, before, late) -> tuple[str, dict]:
                           ["ai_failed" if asked.reply is None else "bad_answer"])
     if decision.action != "none":
         # What we did is always told in our own fixed words, so it can't be told wrongly.
-        reply, action = _run(conn, message, decision, before, lang, late)
+        reply, action = _run(conn, message, decision, before, lang, late, policy)
         return reply, action | {"chosen_by": "ai", "written_by": "fixed"}
     problems = find_problems(decision.reply, asked.prompt)
-    if asked.prompt["user"] != prompt["user"]:
+    if asked.prompt != prompt:
         problems.append("facts_changed")  # while the AI was writing
     if problems:
         return _to_person(conn, message, lang, problems)
@@ -186,7 +188,7 @@ def _to_person(conn, message, lang, problems) -> tuple[str, dict]:
         "written_by": "fixed", "ai_problems": problems}
 
 
-def _run(conn, message, decision: Decision, before, lang, late) -> tuple[str, dict]:
+def _run(conn, message, decision: Decision, before, lang, late, policy) -> tuple[str, dict]:
     brand, phone, text = message["brand"], message["phone"], message["body"]
     who = {"brand": brand, "phone": phone}
     if decision.action == "handover":
@@ -210,7 +212,7 @@ def _run(conn, message, decision: Decision, before, lang, late) -> tuple[str, di
         numbers = {n.lstrip("0") for n in re.findall(r"\d+", plain(said))}
         named = decision.order_id and decision.order_id[4:].lstrip("0") in numbers
         return _refund(conn, brand, phone, Note("refund", decision.order_id if named else None),
-                       text, lang, late=late, can_cancel=True)
+                       text, lang, policy, late=late, can_cancel=True)
 
     waiting = before["action"] if before and before["action"]["type"] == "confirm" else {}
     if waiting.get("confirm") != decision.action:
@@ -229,7 +231,7 @@ def _run(conn, message, decision: Decision, before, lang, late) -> tuple[str, di
     same_order = waiting.get("order_id") == order_id
     if decision.action == "cancel":
         return cancel(conn, **who, order_id=order_id, text=text, lang=lang, late=late,
-                      confirmed=same_order)
+                      confirmed=same_order, policy=policy)
     address = decision.address
     if address and address != waiting.get("address") and not (
             len(address) in ADDRESS_LENGTH and _words(address) in _words(said)):
@@ -237,7 +239,7 @@ def _run(conn, message, decision: Decision, before, lang, late) -> tuple[str, di
     if same_order and not address and not decision.address:
         address = waiting["address"]
     return change_address(conn, **who, order_id=order_id, address=address, lang=lang, late=late,
-                          confirmed=same_order and address == waiting["address"])
+                          confirmed=same_order and address == waiting["address"], policy=policy)
 
 
 def _words(text: str) -> str:
@@ -268,7 +270,7 @@ def _too_many(conn, message) -> bool:
                                  message["received_at"] - AI_WINDOW)).fetchone()[0] > AI_MESSAGES
 
 
-def answer(conn, brand: str, phone: str, note: Note, text: str) -> tuple[str, dict]:
+def answer(conn, brand: str, phone: str, note: Note, text: str, policy) -> tuple[str, dict]:
     """What our code did or found, in fixed words, with the reason in the action.
 
     Works without the AI, so it doesn't cancel orders or change addresses.
@@ -279,7 +281,7 @@ def answer(conn, brand: str, phone: str, note: Note, text: str) -> tuple[str, di
         return say(lang, "handover"), {"type": "handover",
                                        "reason": "The customer asked for a person."}
     if note.intent == "refund":
-        return _refund(conn, brand, phone, note, text, lang)
+        return _refund(conn, brand, phone, note, text, lang, policy)
     if note.intent == "status":
         return _status(conn, brand, phone, note, lang)
     reason = ("The AI must read the message before an order can be changed."
@@ -298,7 +300,7 @@ REASON = {
 }
 
 
-def _refund(conn, brand, phone, note, text, lang, *, late=False, can_cancel=False):
+def _refund(conn, brand, phone, note, text, lang, policy, *, late=False, can_cancel=False):
     """`can_cancel` is set only when the AI has read the message, since a yes is needed."""
     # "Refund everything" must never start anything, so the order has to be named.
     if not note.order_id:
@@ -309,8 +311,9 @@ def _refund(conn, brand, phone, note, text, lang, *, late=False, can_cancel=Fals
     if can_cancel and order and refund_block(order) == "not_cancelled":
         # Money goes back only for a cancelled order, so ask about the cancel first.
         return cancel(conn, brand=brand, phone=phone, order_id=order.order_id, text=text,
-                      lang=lang, late=late, confirmed=False, for_refund=True)
-    outcome = open_refund(conn, brand=brand, phone=phone, order_id=note.order_id, reason=text)
+                      lang=lang, late=late, confirmed=False, policy=policy, for_refund=True)
+    outcome = open_refund(conn, brand=brand, phone=phone, order_id=note.order_id, reason=text,
+                          policy_version=policy.version)
     action = {"type": "refund_request", "result": outcome.result, "order_id": note.order_id,
               "reason": REASON.get(outcome.result)}
     if outcome.result == "not_found":

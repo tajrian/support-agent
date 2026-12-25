@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass
 
 from app.db import find_order
+from app.policies import BEFORE_DELIVERY, BEFORE_SHIPPING, policy_on, today
 from app.refunds import (APPROVAL_ABOVE_BDT, TASKS, NotAllowed, audit, close_case,
                          open_case, open_refund, refund_block)
 from app.replies import say
@@ -49,37 +50,38 @@ def read_answer(raw: str) -> Decision | None:
                     " ".join((address or "").split()) or None)
 
 
-# The brand rules. Each returns the result and the reason, which is also shown to the AI.
+# The brand rules, read from its policy version. Each returns the result and the reason, which is also shown to the AI.
 
-def cancel_rule(order) -> tuple[str, str]:
+def cancel_rule(order, policy) -> tuple[str, str]:
     if order.status == "cancelled":
         return "already_cancelled", "The order is already cancelled."
     if order.needs_human:
         return HUMAN, "Some of the order's details are missing or not valid in our records."
-    if order.brand == "bytekart":
+    rule = policy.cancel_cod if order.payment == "COD" else policy.cancel_prepaid
+    if rule == BEFORE_SHIPPING:
         if order.status in NOT_SHIPPED:
             return ALLOWED, "The order has not shipped yet."
         return REFUSED, "The order has already shipped."
-    if order.brand == "greenleaf" and order.payment == "COD":
+    if rule == BEFORE_DELIVERY:
         if order.status == "delivered":
             return REFUSED, "The order has already been delivered."
-        return ALLOWED, "It is cash on delivery and has not been delivered yet."
+        return ALLOWED, "The order has not been delivered yet."
     return HUMAN, "The brand's policy does not say whether this order can be cancelled."
 
 
-def staff_cancel_block(order) -> str | None:
+def staff_cancel_block(order, policy) -> str | None:
     """Why staff can't cancel it. Where a brand's policy is silent, staff may decide."""
-    if order.status in NOT_SHIPPED or cancel_rule(order)[0] == ALLOWED:
+    if order.status in NOT_SHIPPED or cancel_rule(order, policy)[0] == ALLOWED:
         return None
     return {None: "The order's status is not known, so it can't be cancelled.",
             "cancelled": "The order is already cancelled."}.get(
                 order.status, "The order has already shipped, so it can't be cancelled.")
 
 
-def address_rule(order) -> tuple[str, str]:
+def address_rule(order, policy) -> tuple[str, str]:
     if order.needs_human:
         return HUMAN, "Some of the order's details are missing or not valid in our records."
-    if order.brand == "bytekart":
+    if policy.address_change == BEFORE_SHIPPING:
         if order.status in NOT_SHIPPED:
             return ALLOWED, "The order has not shipped yet."
         if order.status == "cancelled":
@@ -88,7 +90,7 @@ def address_rule(order) -> tuple[str, str]:
     return HUMAN, "The brand's policy does not say whether the address can be changed."
 
 
-def cancel(conn, *, brand, phone, order_id, text, lang, late, confirmed,
+def cancel(conn, *, brand, phone, order_id, text, lang, late, confirmed, policy,
            for_refund=False) -> tuple[str, dict]:
     """Cancels the order and starts its refund together, or says why not.
 
@@ -98,7 +100,7 @@ def cancel(conn, *, brand, phone, order_id, text, lang, late, confirmed,
     order, stop = _start(conn, brand, phone, order_id, lang, late, action, "cancel_request")
     if stop:
         return stop
-    result, reason = cancel_rule(order)
+    result, reason = cancel_rule(order, policy)
     action |= {"result": result, "reason": reason}
     if result == HUMAN and (confirmed or not for_refund):
         open_case(conn, brand=brand, phone=phone, order_id=order_id, kind="cancel_request")
@@ -107,28 +109,31 @@ def cancel(conn, *, brand, phone, order_id, text, lang, late, confirmed,
         refund = refund_text(conn, brand, order_id, lang)
         return _join(say(lang, "already_cancelled", order_id=order_id), refund), action
     if result == REFUSED:
-        return say(lang, f"cancel_refused_{brand}", order_id=order_id), action
+        refused = ("bytekart" if brand == "bytekart" else
+                   "delivered" if order.status == "delivered" else "shipped")
+        return say(lang, f"cancel_refused_{refused}", order_id=order_id), action
     if not confirmed:
         action |= {"type": "confirm", "confirm": "cancel", "result": "waiting_for_yes"}
         return say(lang, "refund_needs_cancel" if for_refund else "cancel_confirm",
                    order_id=order_id, item=order.item), action
 
-    _cancel_order(conn, order, actor="rules", by="the customer", reason=reason)
+    _cancel_order(conn, order, policy, actor="rules", by="the customer", reason=reason)
     refund = open_refund(conn, brand=brand, phone=phone, order_id=order_id,
-                         reason=f"The customer cancelled the order: {text}", cancelled_by_us=True)
+                         reason=f"The customer cancelled the order: {text}", cancelled_by_us=True,
+                         policy_version=policy.version)
     action |= {"result": "cancelled", "refund": refund.state or refund.result}
     after = (say(lang, "cancel_nothing_paid") if refund.result == "no_money_taken"
              else refund_text(conn, brand, order_id, lang))
     return _join(say(lang, "cancel_done", order_id=order_id), after), action
 
 
-def _cancel_order(conn, order, *, actor, by, reason) -> None:
+def _cancel_order(conn, order, policy, *, actor, by, reason) -> None:
     """Call only with the order locked and after checking the rules."""
     who = {"brand": order.brand, "phone": order.phone, "order_id": order.order_id}
     conn.execute("UPDATE orders SET status = 'cancelled' WHERE brand = %(brand)s "
                  "AND phone = %(phone)s AND order_id = %(order_id)s", who)
     audit(conn, actor=actor, event="order_cancelled", **who, status_before=order.status,
-          payment=order.payment, reason=reason)
+          payment=order.payment, reason=reason, policy_version=policy.version)
     open_case(conn, **who, kind="order_cancelled",
               detail=f"It was {order.status} when {by} cancelled it.")
 
@@ -146,9 +151,10 @@ def cancel_from_case(conn, case_id: int, *, who: str, brands, note: str = "") ->
             return False
         customer = dict(zip(("brand", "phone", "order_id"), row))
         order = find_order(conn, **customer)
-        if block := staff_cancel_block(order):
+        policy = policy_on(conn, order.brand, today())
+        if block := staff_cancel_block(order, policy):
             raise NotAllowed(block)
-        _cancel_order(conn, order, actor=who, by=who, reason="The customer asked for it.")
+        _cancel_order(conn, order, policy, actor=who, by=who, reason="The customer asked for it.")
         refund = open_refund(conn, **customer,
                              reason=f"The customer asked to cancel. {who} cancelled the order.")
         if refund.result == "no_total":
@@ -156,15 +162,15 @@ def cancel_from_case(conn, case_id: int, *, who: str, brands, note: str = "") ->
         return True
 
 
-def change_address(conn, *, brand, phone, order_id, address, lang, late,
-                   confirmed) -> tuple[str, dict]:
+def change_address(conn, *, brand, phone, order_id, address, lang, late, confirmed,
+                   policy) -> tuple[str, dict]:
     """Points the order at the new address. Old address rows are kept."""
     action = {"type": "address_change", "order_id": order_id}
     order, stop = _start(conn, brand, phone, order_id, lang, late, action,
                          "address_change_request")
     if stop:
         return stop
-    result, reason = address_rule(order)
+    result, reason = address_rule(order, policy)
     action |= {"result": result, "reason": reason}
     if result == HUMAN:
         open_case(conn, brand=brand, phone=phone, order_id=order_id,
@@ -192,7 +198,8 @@ def change_address(conn, *, brand, phone, order_id, address, lang, late,
         conn.execute("UPDATE orders SET address_id = %s WHERE brand = %s AND phone = %s "
                      "AND order_id = %s", (after, brand, phone, order_id))
         audit(conn, actor="rules", event="address_changed", brand=brand, order_id=order_id,
-              phone=phone, old_address_id=before, new_address_id=after, reason=reason)
+              phone=phone, old_address_id=before, new_address_id=after, reason=reason,
+              policy_version=policy.version)
         open_case(conn, brand=brand, phone=phone, order_id=order_id, kind="address_changed",
                   detail=f"New address: {address}")
     action |= {"result": "changed", "address_id": after}
@@ -241,9 +248,9 @@ def _join(*parts) -> str:
 
 # What the AI is told would happen, so it can answer "can I still cancel this?" correctly.
 
-def options(order, refund: str) -> dict:
+def options(order, refund: str, policy) -> dict:
     """`refund` is the state of the order's refund in plain words, or "none"."""
-    result, why = cancel_rule(order)
+    result, why = cancel_rule(order, policy)
     if_cancel = f"{_EFFECT[result]} {why}"
     if result == ALLOWED:
         if order.payment == "COD":
@@ -253,7 +260,7 @@ def options(order, refund: str) -> dict:
         else:
             if_cancel += (f" After the cancel a person must approve the refund, because it is "
                           f"above BDT {APPROVAL_ABOVE_BDT:,}.")
-    result, why = address_rule(order)
+    result, why = address_rule(order, policy)
     if_address = f"{_EFFECT[result]} {why}"
 
     block = refund_block(order)

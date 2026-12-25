@@ -3,7 +3,7 @@
 Answers order messages for Aurora, ByteKart and GreenLeaf. It does what it safely can
 and hands the rest to a person. No order is ever refunded twice by this system.
 
-**Work in progress.** Not built yet: the connection to a real AI, policy versions, CI and the cloud deployment ([full list](DESIGN.md#not-built-yet)). Until the AI is connected, a keyword matcher
+**Work in progress.** Not built yet: the connection to a real AI, CI and the cloud deployment ([full list](DESIGN.md#not-built-yet)). Until the AI is connected, a keyword matcher
 answers simple questions, and cancel and address change stay off.
 
 ## Run it
@@ -55,6 +55,12 @@ It is never sent again after an unclear answer. Don't restart `payments` when ch
 double payments: the mock keeps its list only in memory. Our system is safe if it does
 restart, and unclear refunds then go to a person.
 
+## Change a policy
+
+Open <http://127.0.0.1:8000/staff/policies>, change the text and the rules, pick a start date
+and save. It counts from that day, without a restart. Every webhook answer shows the
+`policy_version` it used.
+
 ## Run the tests
 
 They need the database above, and Python 3.15.
@@ -105,6 +111,8 @@ The result is in [reports/load_test.md](reports/load_test.md).
 - If staff pay a refund outside the staff page, this system won't know about it.
 - Order statuses are loaded once and not updated from the client's system. An order that was
   "shipped" in the export stays "shipped" here, so it can't be refunded even after it arrives.
+- A policy version changes the text and the cancel and address rules. Some fixed replies mention
+  brand details, such as the proof to send for a return. Changing those needs a code change.
 - If a customer writes from a new phone, a person must take over. The staff page can't start
   a refund for them.
 

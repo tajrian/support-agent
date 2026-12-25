@@ -2,7 +2,7 @@
 import json
 import secrets
 from dataclasses import dataclass
-from datetime import timedelta, timezone
+from datetime import date
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
@@ -13,11 +13,11 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from psycopg.rows import dict_row
 
-from app import actions, refunds
+from app import actions, policies, refunds
 from app.db import find_order
 from app.orders import BRANDS
+from app.policies import DHAKA
 
-DHAKA = timezone(timedelta(hours=6))
 EVENTS = {
     "refund_opened": "Refund request opened",
     "refund_approved": "Approved",
@@ -39,6 +39,7 @@ FLAGS = {"no_status": "The order has no status.", "bad_total": "The order total 
          "bad_date": "The order date is not valid.", "bad_qty": "The quantity is not valid.",
          "bad_payment": "The payment method is not known."}
 NOTICES = {"done": "Saved.", "already": "No change: someone had already handled this.",
+           "stale": "Not saved: someone added a version while you were writing. Check it first.",
            "blocked": "Nothing was changed: our rules don't allow this for the order as it is now."}
 
 # Autoescape matters: these pages show text that customers typed.
@@ -135,11 +136,13 @@ def create_router(on_database, people: list[Person]) -> APIRouter:
             "ORDER BY r.id DESC LIMIT 20", brands)
         cases = rows("SELECT * FROM cases WHERE brand = ANY(%s) AND closed_at IS NULL "
                      "ORDER BY kind = 'security_alert' DESC, created_at LIMIT 500", brands)
+        in_force = {b: on_database(policies.policy_on, b, policies.today()) for b in brands}
         for case in cases:
             case["messages"] = messages_of(case["brand"], case["phone"], 3)
             order = case["order"] = order_of(case) if case["order_id"] else None
             is_request = order and case["kind"] not in refunds.TASKS
-            case["can_cancel"] = is_request and not actions.staff_cancel_block(order)
+            case["can_cancel"] = is_request and not actions.staff_cancel_block(
+                order, in_force[case["brand"]])
             case["no_refund"] = is_request and refunds.BLOCKED.get(refunds.refund_block(order))
         for refund in refund_rows:
             refund["why"] = refunds.approval_reason(order_of(refund))
@@ -203,5 +206,28 @@ def create_router(on_database, people: list[Person]) -> APIRouter:
     def cancel_order(case_id: int, user: User, note: Note = ""):
         return change(actions.cancel_from_case, case_id, who=user.name, brands=user.brands,
                       note=note, back="/staff")
+
+    @router.get("/policies")
+    def policy_page(user: User, result: str = ""):
+        known = {b: on_database(policies.versions, b) for b in user.brands}
+        in_force = {b: on_database(policies.policy_on, b, policies.today()).version
+                    for b in user.brands}
+        return page("policies.html", user=user, notice=NOTICES.get(result), known=known,
+                    in_force=in_force, choices=policies.CHOICES, today=policies.today())
+
+    @router.post("/policies/{brand}")
+    def add_policy(brand: str, user: User, after: Annotated[int, Form()],
+                   starts_on: Annotated[date, Form()], body: Annotated[str, Form()],
+                   cancel_prepaid: Annotated[str, Form()], cancel_cod: Annotated[str, Form()],
+                   address_change: Annotated[str, Form()]):
+        if brand not in user.brands:
+            raise HTTPException(404, "Brand not found")
+        try:
+            done = on_database(policies.add_version, brand=brand, after=after, body=body,
+                               starts_on=starts_on, who=user.name, cancel_prepaid=cancel_prepaid,
+                               cancel_cod=cancel_cod, address_change=address_change)
+        except ValueError as error:
+            raise HTTPException(422, str(error))
+        return RedirectResponse(f"/staff/policies?result={'done' if done else 'stale'}", 303)
 
     return router
