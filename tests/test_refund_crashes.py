@@ -41,7 +41,10 @@ class Crashes(unittest.TestCase):
             [sys.executable, "-B", "-m", "app.worker"], cwd=ROOT, stderr=subprocess.DEVNULL,
             env={**os.environ, "DATABASE_URL": f"{base}?options=-csearch_path%3D{self.schema}",
                  "PAYMENTS_URL": self.mock.url, "PAYMENTS_TIMEOUT": "0.7",
-                 "LEASE_SECONDS": "3", "WORKERS": "6"})
+                 "LEASE_SECONDS": "3", "WORKERS": "6",
+                 # The mock fails at random. With the usual waits, a few failures
+                 # in a row on one refund outlast the deadline below.
+                 "RETRY_SECONDS": "0.1"})
 
     def kill(self):
         if self.worker:

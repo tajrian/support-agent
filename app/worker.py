@@ -182,6 +182,7 @@ def main():
     url = os.environ.get("PAYMENTS_URL", "http://127.0.0.1:9000")
     timeout = float(os.environ.get("PAYMENTS_TIMEOUT", "4"))
     lease = float(os.environ.get("LEASE_SECONDS", "20"))
+    retry = float(os.environ.get("RETRY_SECONDS", "1"))
     if lease < timeout * 4:
         raise SystemExit("LEASE_SECONDS must be at least 4 times PAYMENTS_TIMEOUT")
     stop = threading.Event()
@@ -192,7 +193,8 @@ def main():
         while not stop.is_set():
             try:
                 with db.connect(autocommit=True) as conn:
-                    worker = Worker(conn, Payments(url, timeout), lease_seconds=lease)
+                    worker = Worker(conn, Payments(url, timeout), lease_seconds=lease,
+                                    retry_seconds=retry)
                     while not stop.is_set():
                         if not worker.run_once():
                             stop.wait(0.5)
