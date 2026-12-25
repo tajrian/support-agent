@@ -181,9 +181,6 @@ def render(orders: list[Order], report: Report) -> str:
         "`07/12/2026`.", "",
         "**Question for the client:** does `07/12/2026` in your file mean 7 December or "
         "12 July? We read it as 7 December.", "",
-        "### Corrected: value changed", "",
-        "None. A wrong or missing value is never replaced with a guess. "
-        "It is listed under \"Could not decide\".", "",
         "## Rejected", "", *table(report.rejected), "",
         "## Could not decide", "", *table(report.undecided), ""])
 

@@ -23,10 +23,6 @@ Why slash dates are read day first: 26 of them only work that way, such as `15/1
 
 **Question for the client:** does `07/12/2026` in your file mean 7 December or 12 July? We read it as 7 December.
 
-### Corrected: value changed
-
-None. A wrong or missing value is never replaced with a guess. It is listed under "Could not decide".
-
 ## Rejected
 
 | Line | Brand | Order | Reason |
