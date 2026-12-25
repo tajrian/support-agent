@@ -57,8 +57,8 @@ def create_app(wait_seconds: float = 3.0, sweep_seconds: float = 2.0,
                **connection) -> FastAPI:
     """`wait_seconds` is how long a message waits for a missing earlier one.
 
-    `ai` gets the prompt and returns the reply text. Without one, or if it is slow,
-    fails or leaks something, the customer gets the fixed reply.
+    `ai` gets the prompt and returns its raw JSON answer: a reply and an action. If it is
+    slow, fails or makes no sense, the message goes to a person.
     """
     people = staff.read_users(staff_users or os.environ.get("STAFF_USERS", ""))
     pool = ConnectionPool(os.environ.get("DATABASE_URL", db.LOCAL_URL), open=False,

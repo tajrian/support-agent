@@ -1,7 +1,8 @@
 """Finds claims that something was refunded, cancelled or changed, in all three languages.
 
-The AI may only claim what our own code also said. This matches common wordings, so it can
-miss an unusual one. When it is unsure it finds a claim, and the fixed reply is sent.
+Only used on the AI's answers to general questions: it may claim only what the customer's
+orders show. What our code did is always told in our own fixed words. This matches common
+wordings, so it can miss an unusual one. When unsure it finds a claim, and a person answers.
 """
 import re
 import unicodedata

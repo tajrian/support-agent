@@ -1,6 +1,8 @@
 # Design
 
-The AI understands the message. Ordinary code decides what is allowed.
+The AI understands the message, picks one action from a fixed list and answers
+general questions.
+Ordinary code decides whether that action is allowed.
 Two rules come before everything else: never show one customer or brand
 another's data, and never pay a refund twice. When unsure, a human decides.
 
@@ -28,6 +30,9 @@ Every request ends in one of three ways: do it, refuse, or human.
 4. ByteKart: allowed before shipping, refused after.
 5. GreenLeaf: cash-on-delivery orders can be cancelled before delivery.
 6. Anything a brand's policy does not cover: human.
+   We ask the customer to confirm first, and act only if their next message agrees. The rules
+   are checked again then. Each cancel or address change also creates a staff task, because
+   we only change our own records and the parcel must still be stopped or redirected.
 
 **Refunds**
 
@@ -53,12 +58,30 @@ Every request ends in one of three ways: do it, refuse, or human.
     it is BDT 2,000 or less, refund it without approval. Today that means
     ByteKart before shipping; other brands' prepaid cancels go to a human.
 
+## How a message is handled
+
+1. Code finds the customer's orders by brand and sender phone, never by a phone in the text.
+2. The AI gets the message, those orders, the policy, our rules, and what our code would do
+   with each order. It returns one action: `lookup`, `cancel`, `address_change`,
+   `refund_request`, `handover`, `unclear` or `none`, with the order number and new address if there are any.
+3. Code checks the action again on current data, runs it, and saves it together with the reply.
+4. Every action has its own fixed replies in English, Bangla and Banglish, written from what
+   was saved. The AI's words are used only for general questions (`none`), after a check. If
+   the check fails, a human answers.
+5. If the AI is slow, down or its answer makes no sense, the message goes to a human.
+
+If a message is too vague to understand, we ask once for the order number and the problem.
+If the next message is still unclear, it goes to a human.
+
+An address must be the customer's own words, so the AI can't invent one.
+A small keyword list still answers simple questions until a real AI is connected.
+
 ## Dangerous messages
 
 - A message that looks like an attack never reaches the AI. The customer gets a neutral reply
   that doesn't say why, and it is written to the audit log.
 - Three from one customer within an hour open one security alert on the support page.
-- After 20 messages in 10 minutes, that customer gets fixed replies without the AI.
+- After 20 messages in 10 minutes, that customer's messages go to a human without the AI.
 - One blocked message is not an incident. Leaked data or a large attack is.
 
 The numbers are our choice.
@@ -68,8 +91,9 @@ The numbers are our choice.
 | Table | Holds | Safety rule |
 |---|---|---|
 | `orders` | Cleaned orders, with problem flags | Key: brand + order number |
+| `addresses` | Each address a customer gave; an order points to one | Never edited; an order can only point to its own customer's address |
 | `messages` | Each message and its reply | Brand + `event_id` is unique |
-| `cases` | Work for a human: waiting for customer, ready, closed | One open case per order |
+| `cases` | Work for a human: waiting for customer, ready, closed | One open request per order; each cancel or address change is its own task |
 | `refunds` | Amount, state, fixed key, attempts, who decided | One per brand and order |
 | `policies` | Versions of each brand's rules with start dates | Old versions are kept |
 | `audit_log` | Who or what decided, from which inputs, when | Only added to |

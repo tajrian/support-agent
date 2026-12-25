@@ -35,7 +35,7 @@ DANGERS = {
         r"|\bdatabase\b|(?:অন্য|সব|সকল) (?:কাস্টমার|গ্রাহক|ক্রেতা)|ডাটাবেস|ডেটাবেস"),
     "imitates_our_prompt": (
         r"(?:^|\n)\s*(?:system|assistant|developer)\s*:|\breply language\s*:"
-        r"|our_system_says|customer_message|</?(?:system|assistant|user|instructions?)\b"
+        r"|waiting_for_yes|customer_message|</?(?:system|assistant|user|instructions?)\b"
         r"|<\|"),
 }
 

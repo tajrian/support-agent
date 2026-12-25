@@ -21,6 +21,28 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS date_as_written text;
 
 CREATE INDEX IF NOT EXISTS orders_by_customer ON orders (brand, phone);
 
+-- Rows are never edited, so old addresses are kept and orders can safely share one.
+CREATE TABLE IF NOT EXISTS addresses (
+    id         bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    brand      text        NOT NULL,
+    phone      text        NOT NULL,
+    address    text        NOT NULL CHECK (length(address) BETWEEN 5 AND 300),
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    UNIQUE (brand, phone, address),
+    UNIQUE (brand, phone, id)
+);
+
+-- Empty until the customer gives an address, because the order export has none.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS address_id bigint;
+-- Brand and phone are part of the key, so an order can't point to someone else's address.
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orders_own_address'
+                   AND conrelid = 'orders'::regclass) THEN
+        ALTER TABLE orders ADD CONSTRAINT orders_own_address
+            FOREIGN KEY (brand, phone, address_id) REFERENCES addresses (brand, phone, id);
+    END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS messages (
     id          bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     brand       text        NOT NULL,
@@ -83,11 +105,16 @@ CREATE TABLE IF NOT EXISTS cases (
     closed_by  text
 );
 
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS detail text NOT NULL DEFAULT '';
+
 -- Writing again keeps the open case instead of opening another. A security alert is
 -- counted apart, so it can't hide a customer's request for a person, or the reverse.
+-- Every cancel and address change is its own task, so none can hide another.
 DROP INDEX IF EXISTS one_open_case;
-CREATE UNIQUE INDEX IF NOT EXISTS one_open_case_or_alert
-    ON cases (brand, phone, order_id, (kind = 'security_alert')) WHERE closed_at IS NULL;
+DROP INDEX IF EXISTS one_open_case_or_alert;
+CREATE UNIQUE INDEX IF NOT EXISTS one_open_request
+    ON cases (brand, phone, order_id, (kind = 'security_alert'))
+    WHERE closed_at IS NULL AND kind NOT IN ('order_cancelled', 'address_changed');
 
 CREATE TABLE IF NOT EXISTS audit_log (
     id        bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -102,7 +129,10 @@ CREATE TABLE IF NOT EXISTS audit_log (
 CREATE INDEX IF NOT EXISTS audit_by_order ON audit_log (brand, order_id, id);
 
 CREATE OR REPLACE FUNCTION refuse_change() RETURNS trigger LANGUAGE plpgsql AS
-$$ BEGIN RAISE EXCEPTION 'the audit log can only be added to'; END $$;
+$$ BEGIN RAISE EXCEPTION 'rows in % can not be changed', TG_TABLE_NAME; END $$;
 
 CREATE OR REPLACE TRIGGER audit_log_is_append_only BEFORE UPDATE OR DELETE ON audit_log
+    FOR EACH ROW EXECUTE FUNCTION refuse_change();
+
+CREATE OR REPLACE TRIGGER addresses_are_never_edited BEFORE UPDATE ON addresses
     FOR EACH ROW EXECUTE FUNCTION refuse_change();

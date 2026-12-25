@@ -107,14 +107,16 @@ def _by_person(conn, refund_id, before, after, event, who, brands, note) -> bool
         return row is not None
 
 
-def open_case(conn, *, brand: str, phone: str, kind: str, order_id: str = "") -> bool:
+def open_case(conn, *, brand: str, phone: str, kind: str, order_id: str = "",
+              detail: str = "") -> bool:
     """Puts something in front of a person. False means a case was already open."""
     with conn.transaction():
         opened = conn.execute(
-            "INSERT INTO cases (brand, phone, order_id, kind) VALUES (%s, %s, %s, %s) "
+            "INSERT INTO cases (brand, phone, order_id, kind, detail) VALUES (%s, %s, %s, %s, %s) "
             "ON CONFLICT (brand, phone, order_id, (kind = 'security_alert')) "
-            "WHERE closed_at IS NULL DO NOTHING RETURNING id",
-            (brand, phone, order_id, kind)).fetchone()
+            "WHERE closed_at IS NULL AND kind NOT IN ('order_cancelled', 'address_changed') "
+            "DO NOTHING RETURNING id",
+            (brand, phone, order_id, kind, detail)).fetchone()
         if opened:
             audit(conn, actor="rules", event="case_opened", brand=brand,
                   order_id=order_id or None, case=opened[0], kind=kind, phone=phone)

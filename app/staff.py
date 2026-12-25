@@ -21,6 +21,8 @@ EVENTS = {
     "refund_opened": "Refund request opened",
     "refund_approved": "Approved",
     "refund_rejected": "Rejected",
+    "order_cancelled": "The assistant cancelled the order",
+    "address_changed": "The assistant changed the address",
     "sending": "Sending to the payment service",
     "attempt_failed": "The payment service refused. Nothing was paid by this try",
     "answer_accepted": "The payment service said it paid",

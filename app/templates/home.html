@@ -19,6 +19,9 @@
 <p class="quiet">{{ c.phone }}, since {{ c.created_at | when }}</p>
 {% if c.kind == "refund_order_not_found" %}<p>This phone does not match the order. The order number may be wrong, or the customer may have a new phone. Before helping, contact the customer on the phone number saved with the order, not this one.</p>{% endif %}
 {% if c.kind == "security_alert" %}<p>This number sent several messages that look like attempts to trick the assistant or see other people's data. They were blocked before reaching the AI. Check the messages: the customer may also be genuine.</p>{% endif %}
+{% if c.kind == "order_cancelled" %}<p>The assistant cancelled this order in our records only. Stop the parcel. If it has already gone out, tell the team before the refund is settled.</p>{% endif %}
+{% if c.kind == "address_changed" %}<p>The assistant changed the address in our records only. Tell the warehouse or courier.</p>{% endif %}
+{% if c.detail %}<p>{{ c.detail }}</p>{% endif %}
 {% for m in c.messages %}<p class="said">“{{ m.body }}”</p>{% endfor %}
 <form method="post" action="/staff/cases/{{ c.id }}/close">
 <label for="case-{{ c.id }}">What was done</label>

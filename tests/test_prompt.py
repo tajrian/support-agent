@@ -10,7 +10,7 @@ from app.orders import load_orders
 from app.prompt import RULES, build_prompt, find_problems
 
 CSV = Path(__file__).resolve().parent.parent / "fde-data-pack" / "orders.csv"
-ONE = "+8801711000001"
+ONE, THREE = "+8801711000001", "+8801711000003"
 
 
 class Prompt(unittest.TestCase):
@@ -26,7 +26,7 @@ class Prompt(unittest.TestCase):
 
     def build(self, text, brand="aurora", phone=ONE):
         return build_prompt(self.conn, brand=brand, phone=phone, text=text,
-                            sent_on=date(2026, 12, 21), system_says="Nothing has been changed.", why="Not asked.")
+                            sent_on=date(2026, 12, 21))
 
     def test_prompt_names_the_customers_language(self):
         for text, lang, line in (
@@ -51,6 +51,17 @@ class Prompt(unittest.TestCase):
             self.assertCountEqual(sent, owned)
         with self.assertRaises(ValueError):
             self.build("status?", "../aurora")
+
+    def test_ai_is_told_what_our_code_will_do(self):
+        order, = json.loads(self.build("Cancel it", "bytekart", THREE)["user"])["orders"]
+        self.assertIn("Refused, nothing changes. The order has already shipped.",
+                      order["if_cancel"])
+        self.assertIn("goes to a person", order["if_refund_request"])
+
+    def test_numbers_that_are_not_theirs_are_only_called_not_found(self):
+        # ORD-1000 is someone else's and ORD-9999 doesn't exist.
+        sent = json.loads(self.build("ORD-1000, ORD-9999, ORD-2001এর")["user"])
+        self.assertEqual(sent["orders_not_found"], ["ORD-1000", "ORD-9999"])
 
     def test_ai_is_warned_and_gets_only_text(self):
         prompt = self.build("Where is my order?")

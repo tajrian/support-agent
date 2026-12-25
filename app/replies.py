@@ -100,6 +100,14 @@ TEXT = {
         BANGLA: "কোন অর্ডারের কথা বলছেন? অর্ডার নম্বরটি পাঠান, যেমন ORD-1234।",
         BANGLISH: "Kon order er kotha bolchen? Order number ta pathan, jemon ORD-1234.",
     },
+    "ask_details": {
+        ENGLISH: "I'd like to help. Could you share your order number, such as ORD-1234, and "
+                 "tell me what the problem is?",
+        BANGLA: "আমি সাহায্য করতে চাই। আপনার অর্ডার নম্বরটি, যেমন ORD-1234, এবং সমস্যাটি কী তা "
+                "একটু জানাবেন?",
+        BANGLISH: "Ami help korte chai. Apnar order number ta, jemon ORD-1234, ebong somossa ta "
+                  "ki ta ektu janaben?",
+    },
     "no_orders": {
         ENGLISH: "I can't find any orders for your number.",
         BANGLA: "আপনার নম্বরে কোনো অর্ডার খুঁজে পাইনি।",
@@ -125,6 +133,108 @@ TEXT = {
                 "তাই আপনার প্রশ্নটি আমাদের সাপোর্ট টিমের কাছে পাঠিয়েছি।",
         BANGLISH: "Apnar order {order_id} ({item}) peyechi. Er status ekhon nishchit korte "
                   "parchi na, tai apnar proshno ta amader support team er kache pathiyechi.",
+    },
+    "late_to_team": {
+        ENGLISH: "This message about {order_id} reached us after a newer one, so I've passed it "
+                 "to a person on our team to check. Nothing was changed because of it.",
+        BANGLA: "{order_id} নিয়ে এই মেসেজটি আপনার পরের মেসেজের পরে এসে পৌঁছেছে, তাই এটি দেখার "
+                "জন্য আমাদের টিমের একজনের কাছে পাঠিয়েছি। এর কারণে কোনো পরিবর্তন করা হয়নি।",
+        BANGLISH: "{order_id} niye ei message ta apnar porer message er pore eshe pouchechhe, "
+                  "tai eta dekhar jonno amader team er ekjon er kache pathiyechi. Er karone "
+                  "kono poriborton kora hoyni.",
+    },
+    "cancel_confirm": {
+        ENGLISH: "Do you want to cancel your order {order_id} ({item})? Reply \"yes\" to "
+                 "confirm. Nothing has been changed yet.",
+        BANGLA: "আপনি কি আপনার অর্ডার {order_id} ({item}) বাতিল করতে চান? নিশ্চিত করতে \"হ্যাঁ\" "
+                "লিখুন। এখনো কোনো পরিবর্তন করা হয়নি।",
+        BANGLISH: "Apni ki apnar order {order_id} ({item}) batil korte chan? Nishchit korte "
+                  "\"yes\" likhun. Ekhono kono poriborton kora hoyni.",
+    },
+    "cancel_done": {
+        ENGLISH: "Your order {order_id} has been cancelled.",
+        BANGLA: "আপনার অর্ডার {order_id} বাতিল করা হয়েছে।",
+        BANGLISH: "Apnar order {order_id} batil kora hoyeche.",
+    },
+    "cancel_nothing_paid": {
+        ENGLISH: "It was cash on delivery, so there is nothing to refund.",
+        BANGLA: "এটি ক্যাশ অন ডেলিভারি ছিল, তাই রিফান্ড করার কিছু নেই।",
+        BANGLISH: "Eta cash on delivery chilo, tai refund korar kichu nei.",
+    },
+    "already_cancelled": {
+        ENGLISH: "Your order {order_id} is already cancelled.",
+        BANGLA: "আপনার অর্ডার {order_id} আগেই বাতিল করা হয়েছে।",
+        BANGLISH: "Apnar order {order_id} agei batil kora hoyeche.",
+    },
+    "cancel_refused_bytekart": {
+        ENGLISH: "{order_id} has already shipped, so it can't be cancelled. If it hasn't "
+                 "reached you, you can refuse the delivery. Otherwise you can ask for a return.",
+        BANGLA: "{order_id} পাঠানো হয়ে গেছে, তাই এটি আর বাতিল করা যাবে না। এখনো হাতে না পেয়ে "
+                "থাকলে ডেলিভারি নিতে অস্বীকার করতে পারেন। আর পেয়ে থাকলে রিটার্নের অনুরোধ করতে পারেন।",
+        BANGLISH: "{order_id} pathano hoye geche, tai eta ar batil kora jabe na. Ekhono hate na "
+                  "peye thakle delivery nite osshikar korte paren. Ar peye thakle return er "
+                  "onurodh korte paren.",
+    },
+    "cancel_refused_greenleaf": {
+        ENGLISH: "{order_id} has already been delivered, so it can't be cancelled.",
+        BANGLA: "{order_id} ডেলিভারি হয়ে গেছে, তাই এটি আর বাতিল করা যাবে না।",
+        BANGLISH: "{order_id} delivery hoye geche, tai eta ar batil kora jabe na.",
+    },
+    "cancel_to_team": {
+        ENGLISH: "I've passed your request to cancel {order_id} to a person on our team, who "
+                 "will decide. Nothing has been changed yet.",
+        BANGLA: "{order_id} বাতিলের অনুরোধটি আমাদের টিমের একজনের কাছে পাঠিয়েছি, তিনি সিদ্ধান্ত "
+                "নেবেন। এখনো কোনো পরিবর্তন করা হয়নি।",
+        BANGLISH: "{order_id} batil er onurodh ta amader team er ekjon er kache pathiyechi, tini "
+                  "shiddhanto neben. Ekhono kono poriborton kora hoyni.",
+    },
+    "ask_address": {
+        ENGLISH: "Please send the full new address for {order_id}: house, road, area and city. "
+                 "Nothing has been changed yet.",
+        BANGLA: "{order_id} অর্ডারের পুরো নতুন ঠিকানাটি পাঠান: বাসা, রোড, এলাকা ও শহর। এখনো কোনো "
+                "পরিবর্তন করা হয়নি।",
+        BANGLISH: "{order_id} order er puro notun thikana ta pathan: basha, road, elaka o "
+                  "shohor. Ekhono kono poriborton kora hoyni.",
+    },
+    "address_confirm": {
+        ENGLISH: "Should we deliver {order_id} to this address: {address}? Reply \"yes\" to "
+                 "confirm. Nothing has been changed yet.",
+        BANGLA: "{order_id} কি এই ঠিকানায় পাঠাব: {address}? নিশ্চিত করতে \"হ্যাঁ\" লিখুন। এখনো "
+                "কোনো পরিবর্তন করা হয়নি।",
+        BANGLISH: "{order_id} ki ei thikanay pathabo: {address}? Nishchit korte \"yes\" likhun. "
+                  "Ekhono kono poriborton kora hoyni.",
+    },
+    "address_done": {
+        ENGLISH: "The delivery address for {order_id} has been changed to: {address}",
+        BANGLA: "{order_id} অর্ডারের ডেলিভারির ঠিকানা পরিবর্তন করা হয়েছে। নতুন ঠিকানা: {address}",
+        BANGLISH: "{order_id} order er delivery r thikana poriborton kora hoyeche. Notun "
+                  "thikana: {address}",
+    },
+    "address_refused": {
+        ENGLISH: "{order_id} has already shipped, so its address can't be changed.",
+        BANGLA: "{order_id} পাঠানো হয়ে গেছে, তাই এর ঠিকানা আর পরিবর্তন করা যাবে না।",
+        BANGLISH: "{order_id} pathano hoye geche, tai er thikana ar poriborton kora jabe na.",
+    },
+    "address_to_team": {
+        ENGLISH: "I've passed your address request for {order_id} to a person on our team, who "
+                 "will decide. Nothing has been changed yet. If you haven't sent the full new "
+                 "address, please send it now.",
+        BANGLA: "{order_id} অর্ডারের ঠিকানা বদলের অনুরোধটি আমাদের টিমের একজনের কাছে পাঠিয়েছি, "
+                "তিনি সিদ্ধান্ত নেবেন। এখনো কোনো পরিবর্তন করা হয়নি। পুরো নতুন ঠিকানা না পাঠিয়ে "
+                "থাকলে এখন পাঠান।",
+        BANGLISH: "{order_id} order er thikana bodol er onurodh ta amader team er ekjon er kache "
+                  "pathiyechi, tini shiddhanto neben. Ekhono kono poriborton kora hoyni. Puro "
+                  "notun thikana na pathiye thakle ekhon pathan.",
+    },
+    # For an order that is cancelled. Unlike a return, it needs no proof.
+    "refund_awaiting_cancelled": {
+        ENGLISH: "Your refund for {order_id} needs a person's approval, and our team has it now. "
+                 "Nothing has been refunded yet, and you don't need to send anything.",
+        BANGLA: "আপনার {order_id} অর্ডারের রিফান্ডে আমাদের টিমের একজনের সম্মতি লাগবে, অনুরোধটি "
+                "তাঁদের কাছে আছে। এখনো কোনো টাকা রিফান্ড করা হয়নি, আপনাকে কিছু পাঠাতে হবে না।",
+        BANGLISH: "Apnar {order_id} order er refund e amader team er ekjon er shommoti lagbe, "
+                  "request ta tader kache ache. Ekhono kono taka refund kora hoyni, apnake kichu "
+                  "pathate hobe na.",
     },
     "refund_which_order": {
         ENGLISH: "Nothing has been refunded. If you want a refund, please send the order "

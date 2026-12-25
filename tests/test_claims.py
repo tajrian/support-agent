@@ -9,7 +9,9 @@ class Claims(unittest.TestCase):
     def test_our_own_replies_are_read_correctly_in_every_language(self):
         expected = {"refund_paid": {"refunded"}, "refund_settled_by_hand": {"refunded"},
                     "refund_queued": {"refund_started"}, "refund_sending": {"refund_started"},
-                    "refund_needs_human": {"refund_started"}}
+                    "refund_needs_human": {"refund_started"},
+                    "cancel_done": {"cancelled"}, "already_cancelled": {"cancelled"},
+                    "address_done": {"changed"}}
         for key, texts in TEXT.items():
             for lang, text in texts.items():
                 with self.subTest(key=key, lang=lang):
