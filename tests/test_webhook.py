@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 import httpx
+from psycopg_pool import PoolTimeout
 
 from app import db, messages
 from app.main import create_app
@@ -131,8 +132,22 @@ class Webhook(Service):
 
     async def test_failure_while_answering_saves_no_reply_and_a_resend_works(self):
         with mock.patch.object(messages, "answer", side_effect=db.psycopg.OperationalError):
-            self.assertEqual((await self.send(event())).status_code, 503)
+            failed = await self.send(event())
+            self.assertEqual(failed.status_code, 503)
+            self.assertIn("still working on it", failed.json()["reply"])
             self.assertEqual(self.handled(), [])
+        self.assertEqual((await self.send(event())).status_code, 200)
+
+    async def test_database_down_is_told_in_the_customers_language(self):
+        for error in (db.psycopg.OperationalError, PoolTimeout):
+            for text, words in (("Where is my order?", "Please send it again"),
+                                ("amar order kobe asbe?", "abar pathan"),
+                                ("আমার অর্ডার কবে আসবে?", "আবার পাঠান")):
+                with self.subTest(error=error, text=text), \
+                        mock.patch.object(messages, "save_message", side_effect=error):
+                    failed = await self.send(event(text=text))
+                    self.assertEqual(failed.status_code, 503)
+                    self.assertIn(words, failed.json()["reply"])
         self.assertEqual((await self.send(event())).status_code, 200)
 
     # Load

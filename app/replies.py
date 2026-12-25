@@ -95,6 +95,14 @@ TEXT = {
         BANGLA: "আপনার মেসেজ পেয়েছি, এটি নিয়ে এখনো কাজ চলছে।",
         BANGLISH: "Apnar message peyechi, eta niye ekhono kaj cholche.",
     },
+    "not_saved": {
+        ENGLISH: "Sorry, we have a temporary problem and couldn't save your message. Please "
+                 "send it again in a few minutes.",
+        BANGLA: "দুঃখিত, আমাদের সাময়িক সমস্যার কারণে আপনার মেসেজটি সেভ করতে পারিনি। কয়েক মিনিট পর "
+                "আবার পাঠান।",
+        BANGLISH: "Dukkhito, amader ekta shamoyik somossar karone apnar message ta save korte "
+                  "parini. Koyek minute por abar pathan.",
+    },
     "which_order": {
         ENGLISH: "Which order do you mean? Please send the order number, such as ORD-1234.",
         BANGLA: "কোন অর্ডারের কথা বলছেন? অর্ডার নম্বরটি পাঠান, যেমন ORD-1234।",

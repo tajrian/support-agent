@@ -6,6 +6,8 @@ Ordinary code decides whether that action is allowed.
 Two rules come before everything else: never show one customer or brand
 another's data, and never pay a refund twice. When unsure, a human decides.
 
+This describes what is built today. What is planned is listed only under "Not built yet".
+
 ## Ground rules
 
 Every request ends in one of three ways: do it, refuse, or human.
@@ -22,8 +24,7 @@ Every request ends in one of three ways: do it, refuse, or human.
 
 3. Missing status, negative total or impossible date: human, for any change
    or refund. If a customer asks about an order with no status, human too.
-   Slash dates are read day first, like the rest of the file. If a date the
-   customer gives doesn't match their order, ask them to check the date again.
+   Slash dates are read day first, like the rest of the file.
 
 **Cancel and address change**
 
@@ -47,7 +48,7 @@ again at the click, with the order locked.
    Where a brand's policy is silent, staff may cancel an order that has not shipped. The
    refund then goes to the approval list.
 8. Returns and damage claims: human, because the item's condition can't be
-   checked. If the dates show the claim is in time, tell the approver.
+   checked. This is so for any amount.
 9. Order already cancelled before we handled it: human, because it may already
    have been refunded.
 10. Above BDT 2,000: human approval, always.
@@ -57,9 +58,8 @@ again at the click, with the order locked.
 
 12. Never state a warranty length for ByteKart.
 13. A customer who asks for a human gets one.
-14. When handing over, ask at once for everything the human needs to decide,
-    and say what happens next. Promise no outcome, and give a time only if the
-    brand has set one.
+14. When a claim goes to a human, ask at once for the proof they need. Always say what
+    happens next. Promise no outcome and no time.
 
 **The one automatic refund** (our choice, the policies don't spell it out)
 
@@ -83,12 +83,41 @@ If a message is too vague to understand, we ask once for the order number and th
 If the next message is still unclear, it goes to a human.
 
 An address must be the customer's own words, so the AI can't invent one.
-A small keyword list still answers simple questions until a real AI is connected.
+Until a real AI is connected, a small keyword list answers simple questions and takes refund
+requests. It never cancels an order or changes an address.
+
+## Repeated and out-of-order messages
+
+- Every message is saved before anything else. The same `event_id` again gets the first
+  reply, and nothing runs twice. The same id with different content is refused.
+- One message at a time per customer. Its reply and its action are saved together.
+- `seq` is the order the customer sent them. If an earlier one is missing, we wait up to 3
+  seconds for it, then carry on.
+- A cancel or address change that arrives after a newer message is not done. It goes to a
+  human. Late questions and refund requests follow the normal rules.
+- `seq` can't identify a message: `e07` and `e09` share a brand, phone and `seq`.
+
+## When something fails
+
+| What fails | What happens | Customer is told |
+|---|---|---|
+| AI slow (over 8 seconds), down, or its answer makes no sense | Nothing is changed. A human takes over | A person has the message |
+| AI claims something that isn't true, or writes a phone number or unknown order | The answer is not sent. A human takes over | A person has the message |
+| Payment service down | The refund waits and is tried again | It is being processed |
+| Payment unclear | Never sent again by itself. A human checks | It is being processed and checked |
+| Database down before the message is saved | Nothing is done | Please send it again in a few minutes |
+| Database fails after it is saved | The service finishes it by itself | We are still working on it |
+| Service or worker killed | Saved messages and refunds are picked up after the restart | The status when they next write |
+
+All of these are told in the customer's language.
 
 ## Dangerous messages
 
 - A message that looks like an attack never reaches the AI. The customer gets a neutral reply
-  that doesn't say why, and it is written to the audit log.
+  that doesn't say why, and it is written to the audit log. A real request inside it still
+  follows the normal rules.
+- The filter can miss a new wording. That is safe, because the AI only ever has this
+  customer's own orders.
 - Three from one customer within an hour open one security alert on the support page.
 - After 20 messages in 10 minutes, that customer's messages go to a human without the AI.
 - One blocked message is not an incident. Leaked data or a large attack is.
@@ -102,38 +131,41 @@ The numbers are our choice.
 | `orders` | Cleaned orders, with problem flags | Key: brand + order number |
 | `addresses` | Each address a customer gave; an order points to one | Never edited; an order can only point to its own customer's address |
 | `messages` | Each message and its reply | Brand + `event_id` is unique |
-| `cases` | Work for a human: waiting for customer, ready, closed | One open request per order; each cancel or address change is its own task |
+| `cases` | Work for a human: open or closed | One open request per order; each cancel or address change is its own task |
 | `refunds` | Amount, state, fixed key, attempts, who decided | One per brand and order |
-| `policies` | Versions of each brand's rules with start dates | Old versions are kept |
 | `audit_log` | Who or what decided, from which inputs, when | Only added to |
-
-`seq` is used only for ordering. It can't identify a message: `e07` and `e09`
-share a brand, phone and `seq`. A late, older instruction never overrides a
-newer one; it goes to a human.
 
 ## Refund states
 
 | State | Meaning | Next |
 |---|---|---|
 | `awaiting_decision` | A human must approve or reject | `queued`, `rejected` |
-| `queued` | Ready to send | `sending` |
+| `queued` | Ready to send | `sending`. If the payment service already shows a refund: `paid`, or `needs_human` if it doesn't match ours |
 | `sending` | Saved before the payment service is called | `paid`, `queued`, `needs_human` |
 | `paid` | Confirmed | none |
 | `settled_by_hand` | A person found it unpaid and settled it outside this system | none |
 | `rejected` | A human said no | none |
-| `needs_human` | We can't tell whether it was paid | a human settles it |
+| `needs_human` | We can't tell whether it was paid, or it failed 8 times | `paid` or `settled_by_hand`, chosen by a human |
 
 - Before every send, ask `GET /refunds`. If it is already there, never send.
 - Clear failure (429, 500, or no connection) and no earlier unclear attempt:
-  back to `queued`, for a limited number of tries.
+  back to `queued`, for up to 8 tries.
 - Unclear result (timeout, crash): ask `GET /refunds`. Found means `paid`.
   Empty means `needs_human`. It is never sent again automatically.
-- Approval only works while the state is `awaiting_decision`, so a second
-  approver sees "already decided".
+- Approval only works while the state is `awaiting_decision`, so if two people click at
+  once only the first counts. The other sees that someone had already handled it.
 
 ## What people see
 
-The webhook waits a few seconds for the refund result, then replies either way.
+The webhook replies at once and does not wait for the payment. The customer sees the
+refund's latest state when they next write.
+
+Staff log in by name and see only their own brands. Their page has three parts:
+
+- **Approvals**: refunds that can be approved, with the order and why a person decides.
+- **Needs help**: everything else for a person, with the order and why it can't be refunded
+  now. Staff can cancel an order here if it has not shipped.
+- **Other refunds**: payments to check, refunds being paid, and the last 20 closed.
 
 | State | Customer is told | Support page shows |
 |---|---|---|
@@ -142,29 +174,11 @@ The webhook waits a few seconds for the refund result, then replies either way.
 | `awaiting_decision` | A person is reviewing it; what we still need from you | The order, why a person decides, and approve or reject. If the order changed and can no longer be refunded: why, and no approve button |
 | `needs_human` | Your refund is being processed and our team is checking it | What happened, and how to settle it |
 | `rejected` | Not approved, with the reason | Closed, with history |
+| `settled_by_hand` | Our team settled it directly | Closed, with history |
 
-- For `needs_human`, the page shows each attempt, its time and result, and what
-  `GET /refunds` said. Staff check the payment records, then choose "was paid"
-  or "was not paid, settled by hand", with a note. There is no retry button.
-- A waiting time is stated only if the brand has set one. Otherwise we give none.
-- The webhook can only reply to a message. Later updates are saved as outgoing
-  notifications; sending them needs the client's messaging channel. Until then,
-  the customer sees the latest status when they next write.
-
-## Follow-ups: no customer is left waiting in silence
-
-- Every open case has a `next_update_at` time, 6 hours ahead by default. Each
-  brand can change it.
-- When it is reached, the worker saves one customer update, even if nothing has
-  changed, and sets the next time. One update per case per time slot, so a
-  restart can't create it twice.
-- The same moment alerts staff that the case is still open. A second missed
-  slot marks it overdue and moves it to the top of the support page.
-- Updates due at night wait until morning (default 9 PM to 9 AM, Dhaka time).
-- If we are waiting for the customer, send at most two reminders of what is
-  missing. The case stays open for staff.
-- An update promises the next update, never a result. Closing the case stops
-  the follow-ups.
+- For `needs_human`, the page shows each attempt with its time and result. Staff check the
+  payment records, then choose "was paid" or "was not paid, settled by hand", with a
+  note. There is no retry button.
 
 ## Queue
 
@@ -184,8 +198,22 @@ mock. One run on 23 Dec 2026, 200 refunds per strategy:
 | Check, then retry with key | 0 | 46 | 0 |
 | This design | 0 | 0 | 48 |
 
-SQLite stood in for Postgres in the database checks. Worker crashes, message
-order, data isolation and load are not tested yet.
+That experiment used SQLite. The service itself is tested on Postgres (`tests/`):
+
+- Real workers killed again and again, and a payment service that forgets everything, with
+  120 refunds each: none paid twice.
+- 50 messages at once with repeats, two people clicking at once, and messages out of order.
+- Other customers and brands asking for an order get the same answer as for one that
+  doesn't exist.
+
+## Not built yet
+
+- Connection to a real AI, and a second one for when it is down. Tests use a pretend one.
+- Policy versions with start dates, and the version recorded with each decision.
+- The evaluation, the load test report, CI, rollback and the cloud deployment.
+- Telling the customer about a decision before they write again. The webhook can only reply.
+- Telling the approver whether a claim is in time. The export has no delivery date.
+- Asking the customer to check a date that doesn't match their order.
 
 ## Growth
 

@@ -4,7 +4,7 @@ Answers order messages for Aurora, ByteKart and GreenLeaf. It does what it safel
 and hands the rest to a person. No order is ever refunded twice by this system.
 
 **Work in progress.** Not built yet: the connection to a real AI, policy versions, the
-evaluation, CI and the cloud deployment. Until the AI is connected, a keyword matcher
+evaluation, CI and the cloud deployment ([full list](DESIGN.md#not-built-yet)). Until the AI is connected, a keyword matcher
 answers simple questions, and cancel and address change stay off.
 
 ## Run it

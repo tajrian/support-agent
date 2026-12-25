@@ -131,16 +131,27 @@ def create_app(wait_seconds: float = 3.0, sweep_seconds: float = 2.0,
         if secret and not hmac.compare_digest(x_webhook_secret.encode(), secret.encode()):
             raise HTTPException(401, "wrong or missing X-Webhook-Secret")
 
+        def problem(error, key):
+            log.error("database problem: %s", type(error).__name__)
+            lang = replies.language(event.text) or replies.ENGLISH
+            return JSONResponse({"event_id": event.event_id, "reply": replies.say(lang, key),
+                                 "action": {"type": key}}, 503)
+
         try:
             message_id, repeat = await run_in_threadpool(
                 on_database, messages.save_message, brand=event.tenant, event_id=event.event_id,
                 phone=event.sender, seq=event.seq, sent_at=event.sent_at, text=event.text)
         except messages.EventConflict:
             raise HTTPException(409, "this event_id was already used for a different message")
+        except (psycopg.Error, PoolTimeout) as error:
+            return problem(error, "not_saved")
 
         give_up = time.monotonic() + wait_seconds + 5
         while True:
-            result = await handle(message_id)
+            try:
+                result = await handle(message_id)
+            except (psycopg.Error, PoolTimeout) as error:
+                return problem(error, "pending")  # saved, so the sweeper will finish it
             if result:
                 return {"event_id": event.event_id, "repeat": repeat, **result}
             if time.monotonic() > give_up:
