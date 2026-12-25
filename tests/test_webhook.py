@@ -140,6 +140,18 @@ class Webhook(unittest.IsolatedAsyncioTestCase):
             ok = await self.send(event(), headers={"X-Webhook-Secret": "test-only"})
             self.assertEqual(ok.status_code, 200)
 
+    async def test_missing_status_goes_to_the_support_team_once(self):
+        phone, = self.conn.execute("SELECT phone FROM orders WHERE brand = 'aurora' "
+                                   "AND order_id = 'ORD-1012'").fetchone()
+        for n in (1, 2):
+            answer = (await self.send(event(f"s{n}", n, "ORD-1012 status?", phone))).json()
+            self.assertIn("can't confirm its status", answer["reply"])
+            self.assertEqual(answer["action"]["type"], "handover")
+        self.assertEqual(self.conn.execute("SELECT brand, order_id, kind FROM cases").fetchall(),
+                         [("aurora", "ORD-1012", "order_status_missing")])
+        await self.send(event("s3"))  # ORD-2001 has a status, so nobody is needed
+        self.assertEqual(self.conn.execute("SELECT count(*) FROM cases").fetchone()[0], 1)
+
     # Language
 
     async def test_reply_is_in_the_language_of_the_message(self):

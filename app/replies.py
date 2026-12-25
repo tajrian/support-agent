@@ -119,10 +119,12 @@ TEXT = {
         BANGLISH: "Apnar order {order_id} ({item}) peyechi. Er status: {status}.",
     },
     "order_status_missing": {
-        ENGLISH: "I found your order {order_id} ({item}). I can't confirm its status right now.",
-        BANGLA: "আপনার অর্ডার {order_id} ({item}) পেয়েছি। এর অবস্থা এখন নিশ্চিত করতে পারছি না।",
+        ENGLISH: "I found your order {order_id} ({item}). I can't confirm its status right now, "
+                 "so I've passed your question to our support team.",
+        BANGLA: "আপনার অর্ডার {order_id} ({item}) পেয়েছি। এর অবস্থা এখন নিশ্চিত করতে পারছি না, "
+                "তাই আপনার প্রশ্নটি আমাদের সাপোর্ট টিমের কাছে পাঠিয়েছি।",
         BANGLISH: "Apnar order {order_id} ({item}) peyechi. Er status ekhon nishchit korte "
-                  "parchi na.",
+                  "parchi na, tai apnar proshno ta amader support team er kache pathiyechi.",
     },
     "refund_which_order": {
         ENGLISH: "Nothing has been refunded. If you want a refund, please send the order "

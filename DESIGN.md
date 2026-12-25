@@ -19,7 +19,7 @@ Every request ends in one of three ways: do it, refuse, or human.
 **Is the data usable**
 
 3. Missing status, negative total or impossible date: human, for any change
-   or refund.
+   or refund. If a customer asks about an order with no status, human too.
    Slash dates are read day first, like the rest of the file. If a date the
    customer gives doesn't match their order, ask them to check the date again.
 

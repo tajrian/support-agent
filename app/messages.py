@@ -263,8 +263,10 @@ def _status(conn, brand, phone, note, lang):
         reply = say(lang, "order_status", order_id=order.order_id, item=order.item,
                     status=status_name(lang, order.status))
     else:
+        open_case(conn, brand=brand, phone=phone, order_id=order.order_id,
+                  kind="order_status_missing")
         reply = say(lang, "order_status_missing", order_id=order.order_id, item=order.item)
-        action["reason"] = "The order's status is missing from our records."
+        action |= {"type": "handover", "reason": "The order's status is missing from our records."}
     refund = _refund_state(conn, brand, order.order_id, lang)
     return reply + (f" {refund}" if refund else ""), action
 
