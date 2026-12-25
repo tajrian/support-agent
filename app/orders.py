@@ -184,8 +184,7 @@ def render(orders: list[Order], report: Report) -> str:
         "These orders are loaded, except for one value that is missing or makes no sense, such "
         "as a negative total. We didn't load or guess that value, so only that column is empty "
         "in the database. The order is marked.", "",
-        "The AI agent will have a rule for this: if a column is empty, it passes the request to "
-        "the customer service team.", "",
+        "The AI agent will have a rule for handling these orders.", "",
         *table(report.undecided), ""])
 
 
