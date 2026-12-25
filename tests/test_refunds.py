@@ -124,6 +124,12 @@ class Opening(Refunds):
         self.assertEqual(open_refund(self.conn, **other, reason="x").result, "not_found")
         self.assertEqual(self.events(), [])
 
+    def test_audit_log_keeps_the_phone_that_asked(self):
+        open_refund(self.conn, **SAREE, reason="x")
+        self.assertEqual(self.conn.execute(
+            "SELECT detail->>'phone' FROM audit_log WHERE event = 'refund_opened'").fetchall(),
+            [("+8801711000001",)])
+
     def test_asking_ten_times_at_once_opens_one(self):
         conns = [self.open() for _ in range(10)]
         with ThreadPoolExecutor(10) as pool:

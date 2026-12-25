@@ -128,7 +128,13 @@ def _refund(conn, brand, phone, note, text):
     outcome = open_refund(conn, brand=brand, phone=phone, order_id=note.order_id, reason=text)
     action = {"type": "refund_request", "result": outcome.result, "order_id": note.order_id}
     if outcome.result == "not_found":
-        return f"I can't find {note.order_id} for your number.", action
+        # Same words whether the order is someone else's or doesn't exist. One
+        # open case per phone, so guessing order numbers can't flood the staff.
+        open_case(conn, brand=brand, phone=phone, kind="refund_order_not_found")
+        return (f"I can't find {note.order_id} for your number, so nothing has been refunded. "
+                "I've passed your request to a person on our team. Please check the order "
+                "number, and if you ordered with a different phone number, tell us which one.",
+                action)
     if outcome.result == "no_money_taken":
         return (f"{note.order_id} is cash on delivery and hasn't been delivered, so no money "
                 "was taken and there is nothing to refund.", action)
@@ -169,7 +175,8 @@ def _status(conn, brand, phone, note):
     if note.order_id:
         order = find_order(conn, brand=brand, phone=phone, order_id=note.order_id)
         if not order:
-            return (f"I can't find {note.order_id} for your number.",
+            return (f"I can't find {note.order_id} for your number. If you ordered with a "
+                    "different phone number, reply \"human\" and our team will check.",
                     {"type": "order_lookup", "found": False})
     else:
         orders = list_orders(conn, brand=brand, phone=phone)

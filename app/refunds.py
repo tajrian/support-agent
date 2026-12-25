@@ -65,7 +65,7 @@ def open_refund(conn, *, brand: str, phone: str, order_id: str, reason: str,
             (brand, order.order_id, order.total_bdt, reason, state,
              refund_key(brand, order.order_id), "rule 15" if automatic else None)).fetchone()[0]
         audit(conn, actor="rules", event="refund_opened", brand=brand, order_id=order.order_id,
-              state=state, amount_bdt=order.total_bdt, reason=reason,
+              state=state, amount_bdt=order.total_bdt, reason=reason, phone=order.phone,
               order_status=order.status, payment=order.payment, flags=list(order.flags))
         return Outcome("opened", refund_id, state)
 
@@ -116,7 +116,7 @@ def open_case(conn, *, brand: str, phone: str, kind: str, order_id: str = "") ->
             (brand, phone, order_id, kind)).fetchone()
         if opened:
             audit(conn, actor="rules", event="case_opened", brand=brand,
-                  order_id=order_id or None, case=opened[0], kind=kind)
+                  order_id=order_id or None, case=opened[0], kind=kind, phone=phone)
         return opened is not None
 
 

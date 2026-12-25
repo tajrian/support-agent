@@ -12,7 +12,9 @@ Every request ends in one of three ways: do it, refuse, or human.
 1. Brand and phone come from the message's `tenant` and `from` fields, never
    from its text. We assume the messaging channel fills these in honestly.
 2. The order must match brand, order number and phone. If not, refuse and
-   reveal nothing.
+   reveal nothing, not even that the order exists. A refund request goes to a
+   human, who contacts the phone number saved with the order. The chat never
+   changes that number.
 
 **Is the data usable**
 

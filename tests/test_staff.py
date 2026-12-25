@@ -143,9 +143,24 @@ class Staff(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.conn.execute("SELECT count(*) FROM refunds").fetchone()[0], 1)
 
     async def test_other_customer_learns_nothing_about_the_refund(self):
-        for text in ("ORD-2001 status?", "refund ORD-2001"):
-            reply = await self.customer_asks(text, sender="+8801711000002")
-            self.assertEqual(reply, "I can't find ORD-2001 for your number.")
+        # Same words for a real order of someone else and one that doesn't exist.
+        for text in ("{} status?", "refund {}"):
+            real, invented = [
+                (await self.customer_asks(text.format(order), sender="+8801711000002"))
+                .replace(order, "") for order in ("ORD-2001", "ORD-999999")]
+            self.assertIn("I can't find  for your number", real)
+            self.assertEqual(real, invented)
+
+    async def test_refund_from_another_phone_goes_to_one_person_and_pays_nothing(self):
+        before = self.conn.execute("SELECT * FROM refunds").fetchall()
+        for order in ("ORD-2001", "ORD-2001", "ORD-999999"):
+            await self.customer_asks(f"refund {order}", sender="+8801799999999")
+        self.assertEqual(self.conn.execute("SELECT * FROM refunds").fetchall(), before)
+        self.assertEqual(self.conn.execute("SELECT brand, phone, kind FROM cases").fetchall(),
+                         [("aurora", "+8801799999999", "refund_order_not_found")])
+        page = (await self.http.get("/staff", auth=RINA)).text
+        self.assertIn("This phone does not match the order", page)
+        self.assertNotIn("+8801799999999", (await self.http.get("/staff", auth=MITU)).text)
 
     async def test_asking_for_a_human_twice_makes_one_request_until_it_is_closed(self):
         for _ in range(2):

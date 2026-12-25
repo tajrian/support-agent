@@ -9,3 +9,4 @@ AI tool used: Claude (chat for planning, Claude Code for work in the repo).
 | 23 Dec 2026 | Handover to a human did not say what the customer should send next, which would cost an extra round trip. | I asked for the agent to collect proof at the moment of handover. |
 | 23 Dec 2026 | Reported 27 orders without a status. It is 27 rows but 26 orders, because one row is an exact repeat. | The cleaning report showed the right count. |
 | 23 Dec 2026 | Used a prepaid GreenLeaf order as the example of an automatic refund. GreenLeaf's policy only covers cancelling cash-on-delivery orders. | Caught while building: that cancel goes to a human. Automatic refunds apply to ByteKart before shipping. |
+| 25 Dec 2026 | A customer writing from a different phone was told "I can't find it" and left there, although our own rule says a handover must not be a dead end. | I asked what happens with a different phone. Such refund requests now go to a person, with nothing paid. |
