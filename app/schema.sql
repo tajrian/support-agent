@@ -16,6 +16,9 @@ CREATE TABLE IF NOT EXISTS orders (
     PRIMARY KEY (brand, order_id)
 );
 
+-- The date as the file has it, when we can't say which day it is.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS date_as_written text;
+
 CREATE INDEX IF NOT EXISTS orders_by_customer ON orders (brand, phone);
 
 CREATE TABLE IF NOT EXISTS messages (

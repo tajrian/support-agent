@@ -16,8 +16,8 @@ from pathlib import Path
 BRANDS = {"aurora", "bytekart", "greenleaf"}
 STATUSES = {"placed", "packed", "shipped", "delivered", "cancelled"}
 PAYMENTS = {"card": "card", "bkash": "bKash", "cod": "COD"}
-# Slash dates are day first: the export has days above 12 in the first place
-# and never in the second.
+# Slash dates are day first, except those that also work month first. We don't
+# choose for those: see two_ways().
 DATE_FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%d %b %Y")
 
 
@@ -32,6 +32,8 @@ class Order:
     order_date: date | None
     status: str | None
     payment: str | None
+    # The date exactly as the file has it, when we can't say which day it is.
+    date_as_written: str | None = None
     flags: tuple[str, ...] = ()
 
     @property
@@ -45,8 +47,8 @@ class Report:
     rows: int = 0
     # (column, style in the file, our style) -> rows. The value stays the same.
     formatted: Counter = field(default_factory=Counter)
-    # Slash dates that fit both ways. We read them day first.
-    to_confirm: list[tuple[int, str, str, str]] = field(default_factory=list)
+    # Dates that could be day first or month first. Kept as written.
+    two_dates: list[tuple[int, str, str, str]] = field(default_factory=list)
     rejected: list[tuple[int, str, str, str]] = field(default_factory=list)
     undecided: list[tuple[int, str, str, str]] = field(default_factory=list)
 
@@ -64,6 +66,15 @@ def parse_date(raw: str) -> date | None:
         except ValueError:
             continue
     return None
+
+
+def two_ways(raw: str) -> bool:
+    """True for a date like 07/12/2026: 7 December or 12 July."""
+    match = re.fullmatch(r"(\d{1,2})/(\d{1,2})/\d{4}", raw)
+    if not match:
+        return False
+    first, second = int(match[1]), int(match[2])
+    return first != second and 1 <= first <= 12 and 1 <= second <= 12
 
 
 def phone_style(raw: str) -> str:
@@ -103,11 +114,15 @@ def clean_orders(rows) -> tuple[list[Order], Report]:
             flags.append(flag)
             notes.append(note)
 
-        order_date = parse_date(get("order_date"))
+        unclear = two_ways(get("order_date"))
+        order_date = None if unclear else parse_date(get("order_date"))
         qty, total = positive_int(get("qty")), positive_int(get("total_bdt"))
         status = get("status").lower() if get("status").lower() in STATUSES else None
         payment = PAYMENTS.get(get("payment").lower())
-        if order_date is None:
+        if unclear:
+            # Not a flag: the order is fine, only its date can't be used.
+            report.two_dates.append((line, brand, order_id, get("order_date")))
+        elif order_date is None:
             doubt("bad_date", f"impossible or unreadable date: {get('order_date') or 'empty'}")
         if qty is None:
             doubt("bad_qty", f"quantity is not a positive number: {get('qty') or 'empty'}")
@@ -123,12 +138,10 @@ def clean_orders(rows) -> tuple[list[Order], Report]:
         if order_date and order_date.isoformat() != get("order_date"):
             slash = "/" in get("order_date")
             report.formatted["Date", "DD/MM/YYYY" if slash else "D Mon YYYY", "YYYY-MM-DD"] += 1
-            if slash and order_date.day <= 12 and order_date.day != order_date.month:
-                report.to_confirm.append((line, brand, order_id, f"`{get('order_date')}` saved as "
-                                          f"{order_date.day} {order_date:%B %Y}"))
 
         order = Order(brand, order_id, phone, get("item"), qty, total,
-                      order_date, status, payment, tuple(flags))
+                      order_date, status, payment,
+                      None if order_date else get("order_date") or None, tuple(flags))
         groups[brand, order_id].append((line, order, notes))
 
     orders = []
@@ -168,7 +181,7 @@ def render(orders: list[Order], report: Report) -> str:
         f"- Rows read: {report.rows}",
         f"- Orders loaded: {len(orders)}",
         f"- Loaded, but the support team must handle any change or refund: {flagged}",
-        f"- Loaded, but the date could be read two ways: {len(report.to_confirm)}",
+        f"- Loaded, but the date can't be decided: {len(report.two_dates)}",
         f"- Rows rejected: {len(report.rejected)}", "",
         "## Fixed", "",
         "### Formatted: same value, written in one style", "",
@@ -178,12 +191,11 @@ def render(orders: list[Order], report: Report) -> str:
           if report.formatted else ["None."]), "",
         "Why these styles:", "",
         "- **Date:** `YYYY-MM-DD` is the international standard (ISO 8601) and can't be misread. "
-        "The database stores it as a real date, so it can sort orders and count days. By "
-        "default, Postgres would read `07/12/2026` as July 12.",
+        "The database stores it as a real date, so it can sort orders and count days.",
         "- **Phone:** `+880...` is the international standard (E.164), and customer messages "
         "use it too. We find an order by matching the phone, so both must be written the same "
         "way.", "",
-        "Example: `07/12/2026` is saved as `2026-12-07`. Both mean 7 December 2026.", "",
+        "Example: `15/12/2026` is saved as `2026-12-15`. Both mean 15 December 2026.", "",
         "## Rejected", "", *table(report.rejected), "",
         "## Could not decide", "",
         "### Orders with wrong or missing information", "",
@@ -191,9 +203,11 @@ def render(orders: list[Order], report: Report) -> str:
         "request to the brand's customer support team, who can check the real order first.", "",
         *table(report.undecided), "",
         "### Dates that can be read two ways", "",
-        "`07/12/2026` could mean 7 December or 12 July. We saved it as 7 December, because "
-        "the rest of the file writes the day first. The client can confirm.", "",
-        *table(report.to_confirm), ""])
+        "`07/12/2026` could mean 7 December or 12 July. We can't decide which, so we saved it "
+        "exactly as written. The client has to tell us. Until then, the agent must not use "
+        "these dates.", "",
+        "| Line | Brand | Order | Date in the file |", "|---|---|---|---|",
+        *(f"| {n} | {b} | {o} | {d} |" for n, b, o, d in report.two_dates), ""])
 
 
 if __name__ == "__main__":

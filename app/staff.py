@@ -144,7 +144,7 @@ def create_router(on_database, people: list[Person]) -> APIRouter:
     @router.get("/refunds/{refund_id}")
     def refund_page(refund_id: int, user: User, result: str = ""):
         found = rows(
-            "SELECT r.*, o.phone, o.item, o.qty, o.order_date, o.status, o.payment, o.flags "
+            "SELECT r.*, o.phone, o.item, o.qty, o.order_date, o.date_as_written, o.status, o.payment, o.flags "
             "FROM refunds r JOIN orders o USING (brand, order_id) "
             "WHERE r.id = %s AND r.brand = ANY(%s)", refund_id, list(user.brands))
         if not found:

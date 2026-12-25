@@ -99,8 +99,19 @@ class RealFile(unittest.TestCase):
                                   order.order_date.day),
                                  (int(year), months.get(month) or int(month), int(day)))
         self.assertEqual(sum(n for (column, *_), n in self.report.formatted.items()
-                             if column == "Date"), 107)
-        self.assertEqual(len(self.report.to_confirm), 31)
+                             if column == "Date"), 76)
+
+    def test_date_that_can_be_read_two_ways_is_kept_as_written(self):
+        order = self.by_key["aurora", "ORD-1001"]
+        self.assertEqual((order.order_date, order.date_as_written, order.flags),
+                         (None, "07/12/2026", ()))
+        self.assertEqual(self.by_key["bytekart", "ORD-1010"].date_as_written, "31/11/2026")
+        self.assertEqual(len(self.report.two_dates), 31)
+        for raw, unclear in (("07/12/2026", True), ("12/07/2026", True), ("15/12/2026", False),
+                             ("12/12/2026", False), ("2026-12-07", False), ("7 Dec 2026", False)):
+            order = clean_orders([row(order_date=raw)])[0][0]
+            self.assertEqual((order.order_date is None, order.date_as_written),
+                             (unclear, raw if unclear else None))
 
     def test_report_has_no_phone_numbers(self):
         self.assertNotRegex(render(self.orders, self.report), r"01[3-9]\d{2}-?\d{6}")

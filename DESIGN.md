@@ -20,6 +20,9 @@ Every request ends in one of three ways: do it, refuse, or human.
 
 3. Missing status, negative total or impossible date: human, for any change
    or refund.
+   A date that can be read two ways, such as `07/12/2026`, is kept as written
+   and never guessed. The order can still be helped, but anything that depends
+   on that date goes to a human.
 
 **Cancel and address change**
 
