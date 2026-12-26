@@ -45,8 +45,7 @@ paid at 02:04:45. Worker 1 was only slow. It paid again at 02:04:52.
 | Change | In the new system |
 |---|---|
 | One saved refund per brand and order, before any payment | Built, enforced by the database |
-| One fixed key per refund, sent every time | Built |
-| After an unclear answer, check and never pay again. If still unclear, a person decides | Built |
+| One fixed key per refund. After an unclear answer, check and never pay again | Built |
 | A worker that was too slow loses the refund and can't pay it | Built |
 | The AI finishes before a refund is created, so it can't delay a payment | Built |
 | Compare our refunds with the provider's every day, and alert on a difference | Not built yet |

@@ -48,6 +48,6 @@ change the solution.
 
 - **Every day, 15 minutes:** each shows one number or one real conversation, and what comes next.
 - **Evidence:** "the worker is slow" needs the graph or the log line that shows it.
-- **Second look:** I re-check 10 of the reviewed replies a day, and join the first meetings.
+- **Second look:** I re-check 10 reviewed replies a day.
 - **Code and prompts:** small changes, reviewed the same day, whether a person or AI wrote them.
   Nothing goes live unless the tests, evaluation and crash tests pass.

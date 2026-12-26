@@ -149,4 +149,5 @@ A rollback and a blocked broken version are in [reports/release_test.md](reports
 - [docs/postmortem.md](docs/postmortem.md): the refunds that were paid twice on 18 December
 - [docs/team_plan.md](docs/team_plan.md): two junior engineers, two weeks
 - [docs/client_message.md](docs/client_message.md): answer to the head of operations
+- [docs/architecture.md](docs/architecture.md): how it grows to 200 brands and 1 million messages a day
 - [AI_NOTES.md](AI_NOTES.md): where the AI was wrong
