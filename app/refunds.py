@@ -7,7 +7,7 @@ from psycopg.types.json import Jsonb
 from app.db import find_order
 from app.policies import policy_on, today
 
-APPROVAL_ABOVE_BDT = 2000
+APPROVAL_ABOVE_BDT = 20000
 
 
 # Why an order can't be refunded, as staff are told.
