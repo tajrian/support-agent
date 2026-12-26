@@ -146,4 +146,5 @@ A rollback and a blocked broken version are in [reports/release_test.md](reports
 - [DESIGN.md](DESIGN.md): the rules, refund states and why
 - [reports/order_cleaning.md](reports/order_cleaning.md): what was fixed, rejected or left undecided
 - [docs/code_review.md](docs/code_review.md): review of the refund pull request
+- [docs/postmortem.md](docs/postmortem.md): the refunds that were paid twice on 18 December
 - [AI_NOTES.md](AI_NOTES.md): where the AI was wrong

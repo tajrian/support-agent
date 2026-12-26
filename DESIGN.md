@@ -282,6 +282,7 @@ customers need the paid tier.
 
 ## Not built yet
 
+- Comparing our refunds with the provider's records every day, with an alert on a difference.
 - Telling the customer about a decision before they write again. The webhook can only reply.
 - Telling the approver whether a claim is in time. The export has no delivery date.
 - Asking the customer to check a date that doesn't match their order.
