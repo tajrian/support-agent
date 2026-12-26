@@ -120,6 +120,7 @@ before. A release that doesn't become healthy is replaced by the old one. `staff
 new staff passwords.
 
 The load test on the live site is in [reports/load_test_live.md](reports/load_test_live.md).
+A rollback and a blocked broken version are in [reports/release_test.md](reports/release_test.md).
 
 ## Known limits
 
