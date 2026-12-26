@@ -70,7 +70,9 @@ class Refunds(unittest.TestCase):
         """Runs a fresh worker until nothing is left, skipping the waiting times."""
         worker = Worker(self.conn, script, retry_seconds=0)
         for _ in range(60):
-            self.conn.execute("UPDATE refunds SET lease_until = NULL")
+            # Moved back, because the clock of a database in Docker can jump back a little.
+            self.conn.execute("UPDATE refunds SET lease_until = NULL, "
+                              "next_try_at = next_try_at - interval '1 minute'")
             try:
                 if not worker.run_once():
                     return

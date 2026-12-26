@@ -8,6 +8,7 @@ from psycopg.types.json import Jsonb
 
 from app.actions import (ADDRESS_LENGTH, Decision, cancel, change_address, read_answer,
                          refund_text)
+from app.ai import daily_limit_reached
 from app.db import find_order, list_orders
 from app.policies import DHAKA, policy_on
 from app.prompt import build_prompt, find_problems
@@ -39,9 +40,10 @@ class AskAI:
     handle() again with its raw answer in `reply`, or None if the AI failed."""
     prompt: dict
     reply: str | None = None
+    model: str | None = None  # which AI wrote it
 
 
-# Used only until a real AI is connected, and for messages that must not reach the AI.
+# Used when no AI is connected or none answers, and for messages that must not reach the AI.
 # It never cancels or changes anything, because single words are easy to misread.
 INTENTS = (
     ("human", r"\bhuman\b|\bagent\b|\bmanush\b|মানুষ"),
@@ -115,10 +117,15 @@ def handle(conn, message_id: int, wait_seconds: float, *, use_ai: bool = False,
             if asked:
                 reply, action = _finish(conn, message, asked, prompt, before, late, policy)
             elif _too_many(conn, message):
-                reply, action = _to_person(conn, message, prompt["reply_language"],
-                                           ["too_many_messages"])
+                reply, action = _without_ai(conn, message, prompt["reply_language"],
+                                            "too_many_messages")
+            elif daily_limit_reached(conn):
+                reply, action = _without_ai(conn, message, prompt["reply_language"],
+                                            "daily_limit")
             else:
                 return AskAI(prompt)
+            if asked and asked.model:
+                action["ai_model"] = asked.model
         else:
             reply, action = answer(conn, who["brand"], who["phone"], understand(message["body"]),
                                    message["body"], policy)
@@ -165,8 +172,8 @@ def _finish(conn, message, asked, prompt, before, late, policy) -> tuple[str, di
     lang = prompt["reply_language"]
     decision = read_answer(asked.reply) if asked.reply is not None else None
     if not decision:
-        return _to_person(conn, message, lang,
-                          ["ai_failed" if asked.reply is None else "bad_answer"])
+        return _without_ai(conn, message, lang,
+                           "ai_failed" if asked.reply is None else "bad_answer")
     if decision.action != "none":
         # What we did is always told in our own fixed words, so it can't be told wrongly.
         reply, action = _run(conn, message, decision, before, lang, late, policy)
@@ -178,6 +185,15 @@ def _finish(conn, message, asked, prompt, before, late, policy) -> tuple[str, di
         return _to_person(conn, message, lang, problems)
     return decision.reply.strip(), {"type": "none", "reason": None, "chosen_by": "ai",
                                     "written_by": "ai"}
+
+
+def _without_ai(conn, message, lang, problem) -> tuple[str, dict]:
+    """A question about one named order needs no AI. A person gets everything else."""
+    note = understand(message["body"])
+    if note.intent == "status" and note.order_id:
+        reply, action = _status(conn, message["brand"], message["phone"], note, lang)
+        return reply, action | {"written_by": "fixed", "ai_problems": [problem]}
+    return _to_person(conn, message, lang, [problem])
 
 
 def _to_person(conn, message, lang, problems) -> tuple[str, dict]:
@@ -263,7 +279,7 @@ def _log_danger(conn, message, dangers) -> None:
 
 
 def _too_many(conn, message) -> bool:
-    """Stops one customer from running up the AI bill. They still get fixed replies."""
+    """Stops one customer from using up the AI."""
     return conn.execute(
         "SELECT count(*) FROM messages WHERE brand = %s AND phone = %s AND id <= %s "
         "AND received_at > %s", (message["brand"], message["phone"], message["id"],

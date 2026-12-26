@@ -313,7 +313,7 @@ class Webhook(Service):
             result = (await self.send(event(f"s{n}", n))).json()
         self.assertEqual(len(self.prompts), 20)
         self.assertEqual(result["action"]["ai_problems"], ["too_many_messages"])
-        self.assertIn("passed your message to a person", result["reply"])
+        self.assertEqual(result["action"]["type"], "order_lookup")  # needs no AI
         await self.send(event("other", 1, "Where is my order?", "+8801711000002"))
         self.assertEqual(len(self.prompts), 21)
 
@@ -363,6 +363,22 @@ class Webhook(Service):
         self.assertEqual(self.conn.execute("SELECT brand, kind FROM cases").fetchall(),
                          [("aurora", "asked_for_human")])
         self.assertIn("ORD-2003 (Honey 500g)", replies["e09"]["reply"])
+
+
+class SlowAI(Service):
+    start_without_ai = False  # or that copy of the service would answer first
+
+    async def test_a_slow_ai_is_asked_only_once(self):
+        """Crash recovery must not take a message whose AI is still writing."""
+        calls = []
+
+        async def ai(prompt):
+            calls.append(prompt)
+            await asyncio.sleep(3.5)  # longer than recovery waits without an AI
+            return says("We are open.", "none", None)
+        await self.start(ai=ai, ai_seconds=5)
+        self.assertEqual((await self.send(event())).json()["reply"], "We are open.")
+        self.assertEqual(len(calls), 1)
 
 
 if __name__ == "__main__":

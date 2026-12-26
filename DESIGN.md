@@ -79,13 +79,17 @@ again at the click, with the order locked.
 4. Every action has its own fixed replies in English, Bangla and Banglish, written from what
    was saved. The AI's words are used only for general questions (`none`), after a check. If
    the check fails, a human answers.
-5. If the AI is slow, down or its answer makes no sense, the message goes to a human.
+5. Claude Haiku 5.5 is asked first. If it takes over 8 seconds, is down or its answer makes
+   no sense, Gemini 3.1 Flash-Lite is asked. If neither helps, a question about a named order's
+   status is answered without an AI and everything else goes to a human.
+6. Every call is saved with its AI, time, tokens and cost. The reply's action says which AI
+   was used. An AI that fails 3 times in a row is skipped for a minute.
 
 If a message is too vague to understand, we ask once for the order number and the problem.
 If the next message is still unclear, it goes to a human.
 
 An address must be the customer's own words, so the AI can't invent one.
-Until a real AI is connected, a small keyword list answers simple questions and takes refund
+Without any AI key, a small keyword list answers simple questions and takes refund
 requests. It never cancels an order or changes an address.
 
 ## Repeated and out-of-order messages
@@ -103,7 +107,8 @@ requests. It never cancels an order or changes an address.
 
 | What fails | What happens | Customer is told |
 |---|---|---|
-| AI slow (over 8 seconds), down, or its answer makes no sense | Nothing is changed. A human takes over | A person has the message |
+| Main AI slow (over 8 seconds), down, or its answer makes no sense | The backup AI is asked | The normal reply |
+| Both AIs fail, or the daily limit is reached | Nothing is changed. A named order's status is still answered, and a human gets the rest | The status, or that a person has the message |
 | AI claims something that isn't true, or writes a phone number or unknown order | The answer is not sent. A human takes over | A person has the message |
 | Payment service down | The refund waits and is tried again | It is being processed |
 | Payment unclear | Never sent again by itself. A human checks | It is being processed and checked |
@@ -154,7 +159,10 @@ All of these are told in the customer's language.
 - The filter can miss a new wording. That is safe, because the AI only ever has this
   customer's own orders.
 - Three from one customer within an hour open one security alert on the support page.
-- After 20 messages in 10 minutes, that customer's messages go to a human without the AI.
+- After 20 messages in 10 minutes, that customer's messages are answered without the AI, as if
+  it were down. This stops one customer from using up the AI for everyone.
+- After $1 in one day (`AI_DAILY_USD`), no AI is asked until midnight in Dhaka. Failed calls
+  count too, at a high guess. A few calls already running can go slightly over it.
 - One blocked message is not an incident. Leaked data or a large attack is.
 
 The numbers are our choice.
@@ -254,10 +262,26 @@ nothing private is in a reply. A pretend AI answers, and in the attacks it does 
 attacker wants. `tests/test_evals.py` breaks protections on purpose and checks that the
 evaluation notices. The results are in `reports/evaluation.md`.
 
+`python -m evals.run claude` asks the real Claude the 34 cases that make sense for it. The last
+run passed all 34 for $0.00023 per message (`reports/evaluation_claude.md`). In five more runs
+168 of 170 passed. Both misses were `e03`, "how long can I return a kurti?" in Banglish, where
+Claude sometimes thinks for over 8 seconds. Gemini is then asked.
+
+`python -m evals.run gemini` asks the backup alone. It passed 24 of 34
+(`reports/evaluation_gemini.md`), so it is a backup and not an equal:
+- 9 of 42 calls got no answer in 8 seconds. We use its free tier, and Google also reported high
+  demand while we tested. Those customers were passed to a person.
+- 3 of the 33 answers explained the situation correctly in Gemini's own words, but did not choose
+  the action we expected, so our code did not record it.
+- No failed case refunded or cancelled anything by mistake.
+
+We also ran the real switch: with Claude unreachable, Gemini handled an order question and a full
+cancel and refund. In one of 4 conversations Gemini was too slow as well, and a person got it.
+The free tier takes 15 messages a minute, and Google may use them to improve its products. Real
+customers need the paid tier.
+
 ## Not built yet
 
-- Connection to a real AI, and a second one for when it is down. Tests use a pretend one.
-- Running the evaluation on a real AI, with its cost and time per message.
 - Telling the customer about a decision before they write again. The webhook can only reply.
 - Telling the approver whether a claim is in time. The export has no delivery date.
 - Asking the customer to check a date that doesn't match their order.

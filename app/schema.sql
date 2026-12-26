@@ -64,6 +64,20 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS messages_by_customer ON messages (brand, phone, seq);
 CREATE INDEX IF NOT EXISTS messages_unfinished ON messages (received_at) WHERE handled_at IS NULL;
 
+-- Every call to an AI, also the failed ones, with what it cost.
+CREATE TABLE IF NOT EXISTS ai_calls (
+    id         bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    message_id bigint      NOT NULL REFERENCES messages (id),
+    model      text        NOT NULL,
+    result     text        NOT NULL,
+    seconds    real        NOT NULL,
+    tokens_in  integer     NOT NULL,
+    tokens_out integer     NOT NULL,
+    usd        numeric     NOT NULL,
+    at         timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS ai_calls_by_day ON ai_calls (at);
+
 CREATE TABLE IF NOT EXISTS refunds (
     id               bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     brand            text        NOT NULL,

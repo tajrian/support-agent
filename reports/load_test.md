@@ -1,6 +1,6 @@
 # Load test
 
-Run on 25 Dec 2026, 10:38 PM (Dhaka) with `python load_test.py` against http://127.0.0.1:8200, over HTTP, with the unmodified payment mock.
+Run on 26 Dec 2026, 03:58 PM (Dhaka) with `python load_test.py` against http://127.0.0.1:8200, over HTTP, with the unmodified payment mock.
 
 **Everything passed.**
 
@@ -13,7 +13,7 @@ Run on 25 Dec 2026, 10:38 PM (Dhaka) with `python load_test.py` against http://1
 | A repeat got the same reply | Passed | 10 messages sent twice |
 | One refund per order | Passed | 20 requests, plus repeats, for 15 orders opened 15 refunds |
 | Only one of two clicks counted | Passed | 15 refunds, each clicked by two people |
-| Every refund finished | Passed | 12 paid, 3 rejected, after 7 seconds |
+| Every refund finished | Passed | 12 paid, 3 rejected, after 5 seconds |
 | No order was paid twice | Passed | the payment service shows 12 payments for 12 orders |
 | Paid only if approved, and we know about every payment | Passed | our records compared with the payment service |
 
@@ -21,9 +21,9 @@ Run on 25 Dec 2026, 10:38 PM (Dhaka) with `python load_test.py` against http://1
 
 | | |
 |---|---|
-| In the middle | 121 ms |
-| 95 of 100 are faster than | 147 ms |
-| Slowest | 148 ms |
-| All 50 answered in | 151 ms |
+| In the middle | 117 ms |
+| 95 of 100 are faster than | 139 ms |
+| Slowest | 141 ms |
+| All 50 answered in | 143 ms |
 
 No real AI is connected, so its time is not included. Customers will wait longer once it is.

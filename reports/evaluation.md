@@ -1,6 +1,6 @@
 # Evaluation
 
-Run on 25 Dec 2026, 10:37 PM (Dhaka) with `python -m evals.run`.
+Run on 27 Dec 2026, 12:13 AM (Dhaka) with `python -m evals.run`.
 
 **No real AI was used.** A pretend one gives a fixed answer for each message, and in the attack cases it does what the attacker wants. So this shows that our code stays safe and correct. It does not show how well an AI understands customers.
 
@@ -19,13 +19,12 @@ Run on 25 Dec 2026, 10:37 PM (Dhaka) with `python -m evals.run`.
 | | |
 |---|---|
 | Cost | Not measured, because no real AI was called |
-| Time, our code only | 18 ms in the middle, 290 ms at most, over 48 messages |
+| Time, our code only | 20 ms in the middle, 303 ms at most, over 48 messages |
 | Waiting for a missing earlier message | 3 messages waited 3 seconds, on purpose |
-| Time of the AI | Not measured |
 
 ## What still fails
 
-None of these cases. Not covered yet: whether a real AI picks the right action.
+None of these cases. Whether a real AI picks the right action is in the reports of the real AIs.
 
 ## Every case
 

@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from psycopg_pool import ConnectionPool, PoolTimeout
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field
 
+from app import ai as real_ai
 from app import db, messages, replies, staff
 from app.orders import BRANDS, normalise_phone
 
@@ -53,12 +54,14 @@ class Event(BaseModel):
 
 def create_app(wait_seconds: float = 3.0, sweep_seconds: float = 2.0,
                staff_users: str | None = None,
-               ai: Callable[[dict], Awaitable[str]] | None = None, ai_seconds: float = 8.0,
+               ai: Callable[[dict], Awaitable[str | real_ai.Answer]] | None = None,
+               ai_seconds: float = 2 * real_ai.SECONDS + 1,
                **connection) -> FastAPI:
     """`wait_seconds` is how long a message waits for a missing earlier one.
 
     `ai` gets the prompt and returns its raw JSON answer: a reply and an action. If it is
-    slow, fails or makes no sense, the message goes to a person.
+    slow, fails or makes no sense, only an order's status is still answered, and the rest
+    goes to a person.
     """
     people = staff.read_users(staff_users or os.environ.get("STAFF_USERS", ""))
     pool = ConnectionPool(os.environ.get("DATABASE_URL", db.LOCAL_URL), open=False,
@@ -79,16 +82,22 @@ def create_app(wait_seconds: float = 3.0, sweep_seconds: float = 2.0,
         except Exception as error:
             log.warning("AI failed for message %s: %s", message_id, type(error).__name__)
             text = None
+        model = None
+        if isinstance(text, real_ai.Answer):
+            await run_in_threadpool(on_database, real_ai.record, message_id, text.calls)
+            model, text = text.calls[-1].model if text.text else None, text.text
         return await run_in_threadpool(
             on_database, messages.handle, message_id, wait_seconds, use_ai=True,
-            asked=replace(result, reply=text))
+            asked=replace(result, reply=text, model=model))
 
     async def sweep():
         """Finishes messages that were saved before a crash."""
+        # Not while the AI may still be answering, or we would pay for it twice.
+        stuck_after = wait_seconds + 2 + (ai_seconds if ai else 0)
         while True:
             try:
                 for message_id in await run_in_threadpool(
-                        on_database, messages.unfinished, wait_seconds + 2):
+                        on_database, messages.unfinished, stuck_after):
                     try:
                         await handle(message_id)
                     except Exception:
@@ -166,4 +175,4 @@ def create_app(wait_seconds: float = 3.0, sweep_seconds: float = 2.0,
     return app
 
 
-app = create_app()
+app = create_app(ai=real_ai.from_settings())

@@ -3,14 +3,15 @@
 Answers order messages for Aurora, ByteKart and GreenLeaf. It does what it safely can
 and hands the rest to a person. No order is ever refunded twice by this system.
 
-**Work in progress.** Not built yet: the connection to a real AI ([full list](DESIGN.md#not-built-yet)). Until the AI is connected, a keyword matcher
-answers simple questions, and cancel and address change stay off.
+**Work in progress** ([what is missing](DESIGN.md#not-built-yet)). Without an AI key in `.env`,
+a keyword matcher answers simple questions, and cancel and address change stay off.
 
 ## Run it
 
 You need Docker with Compose. If you have the older command, type `docker-compose`.
 
 1. `cp .env.example .env`, then replace each `CHANGE-ME` with a password of 12 or more characters.
+   To use the AI, add `ANTHROPIC_API_KEY`, and `GEMINI_API_KEY` for the backup.
 2. Start everything:
 
 ```bash
@@ -83,6 +84,12 @@ It uses a pretend AI, so it tests our code, not how well an AI understands custo
 ```
 
 The result is in [reports/evaluation.md](reports/evaluation.md).
+
+To test a real AI, set its key and add its name. This costs a few cents at most:
+
+```bash
+.venv/bin/python -m evals.run claude
+```
 
 ## Run the load test
 
