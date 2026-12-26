@@ -1,8 +1,8 @@
 # Start everything:  docker compose up -d --build --wait web worker
 
 x-app: &app
-  build: .
   image: support-agent
+  pull_policy: never  # `orders` builds it. Several builds of one image at once can collide.
   init: true
   restart: unless-stopped
 
@@ -32,6 +32,8 @@ services:
   # Loads the order export, then exits. Running it again adds nothing.
   orders:
     <<: *app
+    build: .
+    pull_policy: build
     restart: "no"
     command: ["python", "-m", "app.db", "fde-data-pack/orders.csv"]
     environment: *database

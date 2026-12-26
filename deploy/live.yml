@@ -2,12 +2,16 @@
 services:
   orders:
     image: ${APP_IMAGE}
+    pull_policy: missing
   web:
     image: ${APP_IMAGE}
+    pull_policy: missing
   worker:
     image: ${APP_IMAGE}
+    pull_policy: missing
   payments:
     image: ${PAYMENTS_IMAGE}
+    pull_policy: missing
 
   # Gets and renews the HTTPS certificate by itself.
   caddy:
