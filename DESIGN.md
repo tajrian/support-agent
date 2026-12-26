@@ -83,6 +83,8 @@ again at the click, with the order locked.
 5. Claude Haiku 5.5 is asked first. If it takes over 8 seconds, is down or its answer makes
    no sense, Gemini 3.1 Flash-Lite is asked. If neither helps, a question about a named order's
    status is answered without an AI and everything else goes to a human.
+   At most 20 messages are with one AI at the same moment. The rest wait their turn, inside the
+   same 8 seconds.
 6. Every call is saved with its AI, time, tokens and cost. The reply's action says which AI
    was used. An AI that fails 3 times in a row is skipped for a minute.
 
@@ -182,9 +184,8 @@ The numbers are our choice.
 | `audit_log` | Who or what decided, from which inputs, when | Only added to |
 
 **Explaining a reply.** On the staff site, "Message history" lists the last 50. Each has an
-"Explanation" that shows who or what
-decided it, the policy version, the orders as they were at that moment, the AI calls with their cost,
-and when. The refund page shows the same for a refund. Staff see only their own brands.
+"Explanation" that shows who or what decided it, the policy version, the orders as they were at
+that moment, the AI calls with their cost, and when. The refund page shows the same for a refund. Staff see only their own brands.
 
 ## Refund states
 
@@ -261,7 +262,7 @@ That experiment used SQLite. The service itself is tested on Postgres (`tests/`)
 
 `load_test.py` sends 50 messages at once to the running service, then has two people click on
 every refund at once, and compares our records with the payment service. The results are in
-`reports/load_test.md`.
+`reports/load_test.md`, and with the real Claude in `reports/load_test_ai.md`.
 
 `python -m evals.run` checks 36 whole conversations, including all sample messages and our own
 attacks: the action, every order and refund, what goes to a person, the language, and that

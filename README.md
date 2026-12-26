@@ -112,7 +112,9 @@ WEB_PORT=8200 DB_PORT=5533 PAYMENTS_PORT=9200 docker compose -p loadtest up -d -
 docker compose -p loadtest down -v
 ```
 
-The result is in [reports/load_test.md](reports/load_test.md).
+The result is in [reports/load_test.md](reports/load_test.md). With the AI keys set, Claude read all
+40 messages and everyone had a reply within 3.4 seconds:
+[reports/load_test_ai.md](reports/load_test_ai.md).
 
 ## The live system
 

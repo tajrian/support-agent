@@ -103,6 +103,14 @@ async def main() -> int:
         for body in bodies:
             by_id.setdefault(body["event_id"], []).append(body)
         first = sum(not b["repeat"] for b in bodies)
+        used = Counter(b["action"].get("ai_model") for b in bodies if not b["repeat"])
+        gave_up = sum("ai_problems" in b["action"] for b in bodies if not b["repeat"])
+        if used.keys() - {None} or gave_up:
+            notes.append("**A real AI read the messages.** Answered by " + ", ".join(
+                f"{name}: {n}" for name, n in used.most_common() if name)
+                + f". No usable AI answer: {gave_up} (these get a safe fixed reply or a person).")
+        else:
+            notes.append("No real AI was connected, so its time is not included.")
         check("Repeated messages were handled once", first == DIFFERENT,
               f"{first} handled, {len(bodies) - first} recognised as repeats")
         check("A repeat got the same reply", all(
@@ -148,7 +156,7 @@ async def main() -> int:
                   f"the payment service shows {sum(paid.values())} payments for "
                   f"{sum(n > 0 for n in paid.values())} orders")
             check("Paid only if approved, and we know about every payment", all(
-                (n == 1 if states[key] == "paid" else n == 0 if states[key] == "rejected" else True)
+                (n == 1 if states.get(key) == "paid" else n == 0 if states.get(key) != "needs human" else True)
                 for key, n in paid.items()), "our records compared with the payment service")
         else:
             notes.append("The payment service was not reachable from here, so its own list was "
@@ -174,9 +182,7 @@ def report(checks, times, everything, notes) -> int:
         f"| In the middle | {ms(statistics.median(times))} |",
         f"| 95 of 100 are faster than | {ms(times[max(0, -(-len(times) * 95 // 100) - 1)])} |",
         f"| Slowest | {ms(times[-1])} |", f"| All 50 answered in | {ms(everything)} |", "",
-        "No real AI is connected, so its time is not included. Customers will wait longer "
-        "once it is."]
-    lines += [""] + notes if notes else []
+        "\n\n".join(notes)]
     REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(f"{'ok    ' if ok else 'FAILED'} {name}: {detail}" for name, ok, detail in checks))
     print(f"times: middle {ms(statistics.median(times))}, slowest {ms(times[-1])}")

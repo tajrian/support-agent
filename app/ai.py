@@ -23,6 +23,8 @@ log = logging.getLogger("support")
 # longer. Without thinking it is faster and misreads more messages.
 SECONDS = 8.0
 MAX_OUTPUT = 2000  # tokens, thinking included
+# Calls to one AI at the same moment. Our Claude account refused calls above about 26.
+AT_ONCE = 20
 SKIP_AFTER, SKIP_SECONDS = 3, 60  # an AI that keeps failing is left alone for a minute
 
 OR_NULL = {"anyOf": [{"type": "string"}, {"type": "null"}]}
@@ -104,22 +106,30 @@ def gemini(key: str, url: str = "https://generativelanguage.googleapis.com") -> 
     return Model("gemini-3.1-flash-lite", 0.25, 1.50, ask)
 
 
-def connect(models: list[Model], seconds: float = SECONDS):
+def connect(models: list[Model], seconds: float = SECONDS, at_once: int = AT_ONCE):
     """A function that asks these AIs in order until one gives a usable answer."""
     failures = {m.name: 0 for m in models}
     skip_until = {m.name: 0.0 for m in models}
+    slots = {m.name: asyncio.Semaphore(at_once) for m in models}
 
     async def ask(prompt: dict) -> Answer:
         calls = []
         for model in models:
             if time.monotonic() < skip_until[model.name]:
                 continue
+            # Waiting for a free place counts in the time limit. If none comes free, this AI was
+            # never asked, so it is not a failure and costs nothing.
+            came, slot = time.monotonic(), slots[model.name]
+            try:
+                await asyncio.wait_for(slot.acquire(), seconds)
+            except TimeoutError:
+                continue
             start = time.monotonic()
             # What a failed call may still cost, guessed high so the daily limit is safe.
             used = ((len(prompt["system"]) + len(prompt["user"])) // 2, MAX_OUTPUT)
             text = None
             try:
-                text, *used = await asyncio.wait_for(model.ask(prompt), seconds)
+                text, *used = await asyncio.wait_for(model.ask(prompt), seconds - (start - came))
                 result = "ok" if read_answer(text) else "nonsense"
             except (TimeoutError, anthropic.APITimeoutError, httpx.TimeoutException):
                 result = "slow"
@@ -128,6 +138,8 @@ def connect(models: list[Model], seconds: float = SECONDS):
                 status = getattr(error, "status_code", None) or getattr(
                     getattr(error, "response", None), "status_code", "")
                 log.warning("%s failed: %s %s", model.name, type(error).__name__, status)
+            finally:
+                slot.release()
             calls.append(Call(model.name, result, time.monotonic() - start, *used,
                               model.cost(*used)))
             if result == "ok":

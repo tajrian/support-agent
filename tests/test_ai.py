@@ -1,4 +1,5 @@
 """Needs Postgres. The real connection code, talking to stand-ins for Claude and Gemini."""
+import asyncio
 import json
 import os
 import threading
@@ -114,6 +115,35 @@ class RealConnection(Service):
         for n in range(1, 6):
             await self.send(event(f"m{n}", n, "When are you open?"))
         self.assertEqual((len(self.claude.seen), len(self.gemini.seen)), (3, 5))
+
+    async def test_a_rush_waits_its_turn_and_nobody_is_refused(self):
+        now, most = 0, 0
+
+        async def busy(prompt):
+            nonlocal now, most
+            now, most = now + 1, max(most, now + 1)
+            await asyncio.sleep(0.02)
+            now -= 1
+            return GOOD, 1, 1
+        ask = ai.connect([ai.Model("a", 1, 1, busy)], seconds=2, at_once=5)
+        answers = await asyncio.gather(*(ask({"system": "", "user": ""}) for _ in range(30)))
+        self.assertEqual((most, {a.text for a in answers}), (5, {GOOD}))
+
+    async def test_waiting_in_line_is_not_a_failure_and_costs_nothing(self):
+        asked = []
+
+        async def stuck(prompt):
+            asked.append("a")
+            await asyncio.sleep(5)
+
+        async def fine(prompt):
+            return GOOD, 1, 1
+        ask = ai.connect([ai.Model("a", 1, 1, stuck), ai.Model("b", 1, 1, fine)],
+                         seconds=0.1, at_once=1)
+        answers = await asyncio.gather(*(ask({"system": "", "user": ""}) for _ in range(2)))
+        self.assertEqual([a.text for a in answers], [GOOD, GOOD])
+        self.assertIn(["b"], [[c.model for c in a.calls] for a in answers])
+        self.assertEqual(len(asked), 1)
 
     async def test_no_ai_is_called_after_the_daily_limit(self):
         await self.send(event("a", 1, "When are you open?"))

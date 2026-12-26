@@ -62,8 +62,9 @@ such as Claude Sonnet 5.6 would cost about $158,000 a month, over the limit of $
 | Servers, database, queue, logs (my estimate, not a quote) | 3,000 |
 | **Total** | **about 11,700, or $0.0004 per message** |
 
-At busy times we need about 70 AI calls at once and 9 million tokens a minute. We must agree
-that limit with Anthropic before we grow.
+At busy times we need about 70 AI calls at once and 9 million tokens a minute. Our account refused
+calls above about 26 at once, so today we send at most 20 and the rest wait. We must agree a higher
+limit with Anthropic before we grow.
 
 ## Monitoring
 
