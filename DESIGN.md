@@ -130,6 +130,18 @@ All of these are told in the customer's language.
   orders can be refunded at all.
 - Version 1 is the client's file. It starts on the latest date written in it.
 
+## Release
+
+- One AWS server in Mumbai runs the same Docker setup as a laptop, with Caddy in front for HTTPS.
+  `infra/main.tf` describes it. Only ports 80 and 443 are open. There is no SSH.
+- CI runs the tests, crash tests, evaluation and load test on every push.
+- Every release is an image with its own tag that can't be overwritten. If a new one doesn't
+  become healthy, the old one is put back.
+- A rollback changes the code, never the database, so no refund is forgotten.
+- The payment mock keeps running during a deploy, because it forgets its refunds on a restart.
+- Passwords are made on the server and are never in Git.
+- One server means that if it is down, the service is down. There are no database backups yet.
+
 ## Dangerous messages
 
 - A message that looks like an attack never reaches the AI. The customer gets a neutral reply
@@ -242,7 +254,7 @@ evaluation notices. The results are in `reports/evaluation.md`.
 
 - Connection to a real AI, and a second one for when it is down. Tests use a pretend one.
 - Running the evaluation on a real AI, with its cost and time per message.
-- CI, rollback and the cloud deployment.
+- CI putting a release online by itself. It runs every check, but deploying is still by hand.
 - Telling the customer about a decision before they write again. The webhook can only reply.
 - Telling the approver whether a claim is in time. The export has no delivery date.
 - Asking the customer to check a date that doesn't match their order.

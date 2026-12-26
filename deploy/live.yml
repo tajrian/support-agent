@@ -1,0 +1,26 @@
+# Added to docker-compose.yml on the server: ready-made images, and HTTPS in front.
+services:
+  orders:
+    image: ${APP_IMAGE}
+  web:
+    image: ${APP_IMAGE}
+  worker:
+    image: ${APP_IMAGE}
+  payments:
+    image: ${PAYMENTS_IMAGE}
+
+  # Gets and renews the HTTPS certificate by itself.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE: ${SITE}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      web: {condition: service_healthy}
+
+volumes:
+  caddy-data:

@@ -2,6 +2,8 @@
 *
 !requirements.txt
 !app
+!docker-compose.yml
+!deploy
 !fde-data-pack/orders.csv
 !fde-data-pack/mock_payments.py
 !fde-data-pack/policies

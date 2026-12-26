@@ -5,8 +5,8 @@
 Only talks HTTP, like the real chat platform and staff would, and writes reports/load_test.md.
 It needs a freshly loaded database, because it uses up refunds. Exits with 1 if a check fails.
 
-Settings: WEB_URL, PAYMENTS_URL (empty: the payment check is skipped), and two staff logins in
-STAFF_USERS, in the same form as the service reads.
+Settings: WEB_URL, PAYMENTS_URL (empty: the payment check is skipped), REPORT (the file name) and
+two staff logins in STAFF_USERS, in the same form as the service reads.
 """
 import asyncio
 import json
@@ -25,7 +25,7 @@ import httpx
 from app.orders import load_orders
 
 ROOT = Path(__file__).resolve().parent
-REPORT = ROOT / "reports" / "load_test.md"
+REPORT = ROOT / "reports" / os.environ.get("REPORT", "load_test.md")
 WEB = os.environ.get("WEB_URL", "http://127.0.0.1:8000").rstrip("/")
 PAYMENTS = os.environ.get("PAYMENTS_URL", "http://127.0.0.1:9000").rstrip("/")
 DIFFERENT, REPEATS, REFUNDS, ASK_TWICE = 40, 10, 15, 5

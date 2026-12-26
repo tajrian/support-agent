@@ -3,7 +3,7 @@
 Answers order messages for Aurora, ByteKart and GreenLeaf. It does what it safely can
 and hands the rest to a person. No order is ever refunded twice by this system.
 
-**Work in progress.** Not built yet: the connection to a real AI, CI and the cloud deployment ([full list](DESIGN.md#not-built-yet)). Until the AI is connected, a keyword matcher
+**Work in progress.** Not built yet: the connection to a real AI and automatic deploys ([full list](DESIGN.md#not-built-yet)). Until the AI is connected, a keyword matcher
 answers simple questions, and cancel and address change stay off.
 
 ## Run it
@@ -103,6 +103,20 @@ docker compose -p loadtest down -v
 ```
 
 The result is in [reports/load_test.md](reports/load_test.md).
+
+## The live system
+
+`infra/` creates one AWS server, with OpenTofu or Terraform. `plan` creates nothing.
+
+```bash
+cd infra && tofu init && tofu plan
+```
+
+On the server, `deploy TAG` puts a release online and `deploy rollback` goes back to the one
+before. A release that doesn't become healthy is replaced by the old one. `staff-logins` makes
+new staff passwords.
+
+The load test on the live site is in [reports/load_test_live.md](reports/load_test_live.md).
 
 ## Known limits
 
