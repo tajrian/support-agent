@@ -1,0 +1,31 @@
+# Actions > Rollback > Run workflow. Goes back to the release before, or to the one named.
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: '"rollback" for the release before, or a full commit ID'
+        default: rollback
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency: live-site
+    env:
+      SERVER: ${{ vars.AWS_SERVER }}
+      SITE_URL: ${{ vars.SITE_URL }}
+      RELEASE: ${{ inputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE }}
+          aws-region: ap-south-1
+      - run: bash deploy/release.sh "$RELEASE"

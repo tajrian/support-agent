@@ -63,3 +63,31 @@ jobs:
       - name: Show what went wrong
         if: failure()
         run: docker compose logs --tail 100
+
+  # Runs only if every check above passed, and only for main.
+  deploy:
+    name: Put it online
+    needs: [check, image]
+    if: github.ref == 'refs/heads/main' && vars.AWS_ROLE != ''
+    runs-on: ubuntu-24.04-arm # the same kind of processor as the server
+    timeout-minutes: 15
+    concurrency: live-site # one deploy at a time
+    permissions:
+      contents: read
+      id-token: write # to prove to AWS which repository this is
+    env:
+      IMAGE: ${{ vars.AWS_IMAGE }}:${{ github.sha }}
+      SERVER: ${{ vars.AWS_SERVER }}
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE }}
+          aws-region: ap-south-1
+      - name: Build the release, unless it exists already
+        run: |
+          aws ecr get-login-password | docker login --username AWS --password-stdin "${IMAGE%%/*}"
+          docker manifest inspect "$IMAGE" > /dev/null 2>&1 ||
+            { docker build -t "$IMAGE" . && docker push "$IMAGE"; }
+      - run: bash deploy/release.sh "$GITHUB_SHA"

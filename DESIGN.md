@@ -134,7 +134,11 @@ All of these are told in the customer's language.
 
 - One AWS server in Mumbai runs the same Docker setup as a laptop, with Caddy in front for HTTPS.
   `infra/main.tf` describes it. Only ports 80 and 443 are open. There is no SSH.
-- CI runs the tests, crash tests, evaluation and load test on every push.
+- CI runs the tests, crash tests, evaluation and load test on every push. If all pass on `main`,
+  it puts that version online. If one fails, the deploy doesn't run.
+- GitHub holds no AWS key. Each run on `main` gets access for a short time, and may only add an
+  image and run the deploy command on this server.
+- The Rollback workflow goes back to the release before, or to a named one.
 - Every release is an image with its own tag that can't be overwritten. If a new one doesn't
   become healthy, the old one is put back.
 - A rollback changes the code, never the database, so no refund is forgotten.
@@ -254,7 +258,6 @@ evaluation notices. The results are in `reports/evaluation.md`.
 
 - Connection to a real AI, and a second one for when it is down. Tests use a pretend one.
 - Running the evaluation on a real AI, with its cost and time per message.
-- CI putting a release online by itself. It runs every check, but deploying is still by hand.
 - Telling the customer about a decision before they write again. The webhook can only reply.
 - Telling the approver whether a claim is in time. The export has no delivery date.
 - Asking the customer to check a date that doesn't match their order.

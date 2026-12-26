@@ -3,7 +3,7 @@
 Answers order messages for Aurora, ByteKart and GreenLeaf. It does what it safely can
 and hands the rest to a person. No order is ever refunded twice by this system.
 
-**Work in progress.** Not built yet: the connection to a real AI and automatic deploys ([full list](DESIGN.md#not-built-yet)). Until the AI is connected, a keyword matcher
+**Work in progress.** Not built yet: the connection to a real AI ([full list](DESIGN.md#not-built-yet)). Until the AI is connected, a keyword matcher
 answers simple questions, and cancel and address change stay off.
 
 ## Run it
@@ -111,6 +111,9 @@ The result is in [reports/load_test.md](reports/load_test.md).
 ```bash
 cd infra && tofu init && tofu plan
 ```
+
+A push to `main` goes online by itself if every check passes. To go back, open Actions, choose
+Rollback and click Run workflow.
 
 On the server, `deploy TAG` puts a release online and `deploy rollback` goes back to the one
 before. A release that doesn't become healthy is replaced by the old one. `staff-logins` makes
