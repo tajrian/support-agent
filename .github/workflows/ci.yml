@@ -1,0 +1,65 @@
+# Checks every change. A release may only be built from a version where all of these pass.
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false # show everything that is broken, not only the first
+      matrix:
+        include:
+          - name: Tests
+            run: python -m unittest $(ls tests/test_*.py | grep -v crashes)
+          - name: Crash tests
+            run: python -m unittest tests.test_refund_crashes
+          - name: Evaluation
+            run: python -m evals.run
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: support
+          POSTGRES_DB: support
+          POSTGRES_PASSWORD: localdev # exists only during the run
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U support"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: ${{ matrix.run }}
+      - name: Show the evaluation report
+        if: always() && matrix.name == 'Evaluation'
+        run: cat reports/evaluation.md >> "$GITHUB_STEP_SUMMARY"
+
+  image:
+    name: Whole system starts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # The same command as in the README, then the load test against it.
+      - run: docker compose up -d --build --wait web worker
+        env: &staff
+          STAFF_USERS: >-
+            [{"name": "anna", "password": "only-for-this-run-1", "brands": ["aurora", "bytekart", "greenleaf"]},
+             {"name": "omar", "password": "only-for-this-run-2", "brands": ["aurora", "bytekart", "greenleaf"]}]
+      - run: pip install -r requirements.txt && python load_test.py
+        env: *staff
+      - name: Show what went wrong
+        if: failure()
+        run: docker compose logs --tail 100
