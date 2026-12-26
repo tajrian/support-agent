@@ -3,8 +3,9 @@
 Answers order messages for Aurora, ByteKart and GreenLeaf. It does what it safely can
 and hands the rest to a person. No order is ever refunded twice by this system.
 
-**Work in progress** ([what is missing](DESIGN.md#not-built-yet)). Without an AI key in `.env`,
-a keyword matcher answers simple questions, and cancel and address change stay off.
+Live: <https://15-252-89-111.sslip.io/health>. Claude answers there, with Gemini as the backup.
+Without an AI key, as in a fresh copy, a keyword matcher answers simple questions, and cancel and
+address change stay off. [What is not built yet](DESIGN.md#not-built-yet).
 
 ## Run it
 
@@ -33,7 +34,7 @@ head -1 fde-data-pack/events.jsonl | curl -s http://127.0.0.1:8000/webhook -H 'C
 It asks for a refund of BDT 6,800, so it waits for a person. Open
 <http://127.0.0.1:8000/staff>, log in with the name and password from `.env`, and approve it.
 
-To see why any reply was given, open "Messages" there and click "Why".
+To see how any reply was decided, open "Message history" there and click "Explanation".
 
 See what the payment provider really paid:
 

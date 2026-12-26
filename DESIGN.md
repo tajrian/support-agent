@@ -181,7 +181,8 @@ The numbers are our choice.
 | `policies` | Each version of a brand's text and rules, with its start date and who added it | Only added to |
 | `audit_log` | Who or what decided, from which inputs, when | Only added to |
 
-**Why did we reply this?** On the staff site, "Messages" lists the last 50. Each one shows who or what
+**Explaining a reply.** On the staff site, "Message history" lists the last 50. Each has an
+"Explanation" that shows who or what
 decided it, the policy version, the orders as they were at that moment, the AI calls with their cost,
 and when. The refund page shows the same for a refund. Staff see only their own brands.
 

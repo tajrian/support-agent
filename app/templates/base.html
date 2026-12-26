@@ -30,7 +30,7 @@
 </style>
 </head>
 <body><main>
-<header><span><a href="/staff">All refunds</a> &nbsp; <a href="/staff/messages">Messages</a> &nbsp; <a href="/staff/policies">Policies</a></span><span>{{ user.name }}: {{ user.brands | join(", ") }}</span></header>
+<header><span><a href="/staff">All refunds</a> &nbsp; <a href="/staff/messages">Message history</a> &nbsp; <a href="/staff/policies">Policies</a></span><span>{{ user.name }}: {{ user.brands | join(", ") }}</span></header>
 {% if notice %}<section class="notice" role="status">{{ notice }}</section>{% endif %}
 {% block body %}{% endblock %}
 </main></body>
