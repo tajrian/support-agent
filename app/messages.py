@@ -1,4 +1,5 @@
 """Saves each message once and handles it once, in the order the customer sent it."""
+import json
 import re
 from dataclasses import dataclass
 from datetime import timedelta
@@ -112,8 +113,8 @@ def handle(conn, message_id: int, wait_seconds: float, *, use_ai: bool = False,
         policy = policy_on(conn, who["brand"], message["sent_at"].astimezone(DHAKA).date())
         late = message["seq"] < latest  # must not override what is newer
         dangers = find_dangers(message["body"])
+        prompt, before = _prepare(conn, message)
         if use_ai and not dangers:
-            prompt, before = _prepare(conn, message)
             if asked:
                 reply, action = _finish(conn, message, asked, prompt, before, late, policy)
             elif _too_many(conn, message):
@@ -138,9 +139,19 @@ def handle(conn, message_id: int, wait_seconds: float, *, use_ai: bool = False,
                 reply = say(reply_language(conn, **who, text=message["body"]), "own_orders_only")
             _log_danger(conn, message, dangers)
         action |= {"late": late, "policy_version": policy.version}
-        cur.execute("UPDATE messages SET handled_at = clock_timestamp(), reply = %s, action = %s "
-                    "WHERE id = %s", (reply, Jsonb(action), message_id))
+        cur.execute("UPDATE messages SET handled_at = clock_timestamp(), reply = %s, action = %s, "
+                    "inputs = %s WHERE id = %s",
+                    (reply, Jsonb(action), Jsonb(_inputs(prompt, asked)), message_id))
         return {"reply": reply, "action": action}
+
+
+def _inputs(prompt, asked) -> dict:
+    """What the decision was based on. For the AI, exactly what it was given and what it said."""
+    facts = json.loads((asked.prompt if asked else prompt)["user"])
+    del facts["customer_message"]  # already saved with the message
+    if asked and asked.reply is not None:
+        facts["ai_answer"] = str(asked.reply)[:4000].replace("\x00", "")
+    return facts
 
 
 def _prepare(conn, message) -> tuple[dict, dict | None]:

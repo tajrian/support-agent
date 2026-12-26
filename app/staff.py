@@ -38,6 +38,17 @@ EVENTS = {
 FLAGS = {"no_status": "The order has no status.", "bad_total": "The order total is not valid.",
          "bad_date": "The order date is not valid.", "bad_qty": "The quantity is not valid.",
          "bad_payment": "The payment method is not known."}
+AI_PROBLEMS = {
+    "ai_failed": "no AI answered in time", "bad_answer": "the AI's answer made no sense",
+    "too_many_messages": "this customer sent too many messages",
+    "daily_limit": "the daily AI spending limit was reached",
+    "facts_changed": "the order changed while the AI was writing",
+    "phone_number": "its answer had a phone number in it",
+    "unknown_order": "it named an order that isn't this customer's",
+    "our_instructions": "it repeated our instructions",
+    "false_claim": "it said something was done that was not",
+    "wrong_script": "it answered in the wrong language", "empty": "it wrote nothing",
+}
 NOTICES = {"done": "Saved.", "already": "No change: someone had already handled this.",
            "stale": "Not saved: someone added a version while you were writing. Check it first.",
            "blocked": "Nothing was changed: our rules don't allow this for the order as it is now."}
@@ -46,7 +57,23 @@ NOTICES = {"done": "Saved.", "already": "No change: someone had already handled 
 pages = Environment(loader=FileSystemLoader(Path(__file__).with_name("templates")),
                     autoescape=True, undefined=StrictUndefined)
 pages.filters["when"] = lambda t: t.astimezone(DHAKA).strftime("%d %b %Y, %I:%M:%S %p")
+pages.filters["did"] = lambda kind: "general reply" if kind == "none" else kind.replace("_", " ")
 pages.filters["event"] = lambda name: EVENTS.get(name, name.replace("_", " "))
+
+
+def decided_by(action: dict) -> str:
+    """Who or what decided a reply, in plain words."""
+    if action.get("dangers"):
+        return "Our rules. The message looked like a trick, so no AI saw it."
+    if action.get("ai_problems"):
+        why = ", ".join(AI_PROBLEMS.get(p, p.replace("_", " ")) for p in action["ai_problems"])
+        return f"Our rules. No AI answer was used, because {why}."
+    if action.get("chosen_by") != "ai":
+        return "Our rules, without an AI."
+    ai = action.get("ai_model", "The AI")
+    if action["written_by"] == "ai":
+        return f"{ai} wrote the reply, and our checks found no problem."
+    return f"{ai} understood the message. Our rules decided what happens and wrote the reply."
 
 
 @dataclass(frozen=True)
@@ -158,8 +185,31 @@ def create_router(on_database, people: list[Person]) -> APIRouter:
                            order_id=row["order_id"])
 
     def messages_of(brand, phone, limit):
-        return rows("SELECT sent_at, body, reply FROM messages WHERE brand = %s AND phone = %s "
+        return rows("SELECT id, sent_at, body, reply FROM messages WHERE brand = %s AND phone = %s "
                     "ORDER BY id DESC LIMIT %s", brand, phone, limit)
+
+    @router.get("/messages")
+    def message_list(user: User):
+        return page("messages.html", user=user, notice=None, messages=rows(
+            "SELECT id, brand, phone, body, reply, action, received_at FROM messages "
+            "WHERE brand = ANY(%s) ORDER BY id DESC LIMIT 50", list(user.brands)))
+
+    @router.get("/messages/{message_id}")
+    def message_page(message_id: int, user: User):
+        found = rows("SELECT * FROM messages WHERE id = %s AND brand = ANY(%s)",
+                     message_id, list(user.brands))
+        if not found:
+            raise HTTPException(404, "Message not found")
+        message = found[0]
+        action = message["action"] or {}
+        refund = rows(
+            "SELECT r.id, r.order_id FROM refunds r JOIN orders o USING (brand, order_id) "
+            "WHERE r.brand = %s AND r.order_id = %s AND o.phone = %s",
+            message["brand"], action.get("order_id"), message["phone"])
+        return page("message.html", user=user, notice=None, m=message, action=action,
+                    decided=decided_by(action) if action else None, refund=refund,
+                    calls=rows("SELECT * FROM ai_calls WHERE message_id = %s ORDER BY id",
+                               message_id))
 
     @router.get("/refunds/{refund_id}")
     def refund_page(refund_id: int, user: User, result: str = ""):

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Messages{% endblock %}
+{% block body %}
+<h1>Last {{ messages | length }} messages</h1>
+<section>
+{% if messages %}<div class="scroll"><table>
+<thead><tr><th>Received</th><th>Brand</th><th>Customer wrote</th><th>What we did</th><th></th></tr></thead>
+{% for m in messages %}
+<tr><td class="quiet">{{ m.received_at | when }}</td><td>{{ m.brand }}</td><td class="said">{{ m.body | truncate(120) }}</td>
+<td>{{ m.action.type | did if m.action else "not finished yet" }}</td><td><a href="/staff/messages/{{ m.id }}">Why</a></td></tr>
+{% endfor %}</table></div>{% else %}<p class="quiet">None.</p>{% endif %}
+</section>
+{% endblock %}

@@ -33,6 +33,8 @@ head -1 fde-data-pack/events.jsonl | curl -s http://127.0.0.1:8000/webhook -H 'C
 It asks for a refund of BDT 6,800, so it waits for a person. Open
 <http://127.0.0.1:8000/staff>, log in with the name and password from `.env`, and approve it.
 
+To see why any reply was given, open "Messages" there and click "Why".
+
 See what the payment provider really paid:
 
 ```bash

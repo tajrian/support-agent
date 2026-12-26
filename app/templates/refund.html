@@ -53,6 +53,6 @@
 
 <section>
 <h2>Messages from this customer</h2>
-{% for m in messages %}<p class="quiet">{{ m.sent_at | when }}</p><p class="said">{{ m.body }}</p>{% else %}<p class="quiet">None.</p>{% endfor %}
+{% for m in messages %}<p class="quiet">{{ m.sent_at | when }} &nbsp; <a href="/staff/messages/{{ m.id }}">Why we replied this</a></p><p class="said">{{ m.body }}</p>{% else %}<p class="quiet">None.</p>{% endfor %}
 </section>
 {% endblock %}

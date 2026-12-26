@@ -15,6 +15,7 @@ Every request ends in one of three ways: do it, refuse, or human.
 **Who is asking**
 1. Brand and phone come from the message's `tenant` and `from` fields, never
    from its text. We assume the messaging channel fills these in honestly.
+   `WEBHOOK_SECRET` lets in only callers that know it. It is off now, so the site is easy to test.
 2. The order must match brand, order number and phone. If not, refuse and
    reveal nothing, not even that the order exists. A refund request goes to a
    human, who contacts the phone number saved with the order. The chat never
@@ -173,11 +174,16 @@ The numbers are our choice.
 |---|---|---|
 | `orders` | Cleaned orders, with problem flags | Key: brand + order number |
 | `addresses` | Each address a customer gave; an order points to one | Never edited; an order can only point to its own customer's address |
-| `messages` | Each message and its reply | Brand + `event_id` is unique |
+| `messages` | Each message, its reply, and what the decision was based on: the orders and the last exchange at that moment | Brand + `event_id` is unique |
+| `ai_calls` | Each call to an AI, with its result, time and cost | |
 | `cases` | Work for a human: open or closed | One open request per order; each cancel or address change is its own task |
 | `refunds` | Amount, state, fixed key, attempts, who decided | One per brand and order |
 | `policies` | Each version of a brand's text and rules, with its start date and who added it | Only added to |
 | `audit_log` | Who or what decided, from which inputs, when | Only added to |
+
+**Why did we reply this?** On the staff site, "Messages" lists the last 50. Each one shows who or what
+decided it, the policy version, the orders as they were at that moment, the AI calls with their cost,
+and when. The refund page shows the same for a refund. Staff see only their own brands.
 
 ## Refund states
 
@@ -282,7 +288,6 @@ customers need the paid tier.
 
 ## Not built yet
 
-- Proof that a message really comes from the messaging channel. The webhook is open for testing.
 - Loading new orders and statuses regularly. The export is loaded once.
 - Comparing our refunds with the provider's records every day, with an alert on a difference.
 - Telling the customer about a decision before they write again. The webhook can only reply.

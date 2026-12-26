@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Message {{ m.id }}{% endblock %}
+{% block body %}
+<h1>Why we replied this</h1>
+<section>
+<h2>Customer wrote</h2>
+<p class="said">{{ m.body }}</p>
+<p class="quiet">{{ m.brand }}, {{ m.phone }}</p>
+<h2>We replied</h2>
+{% if m.reply %}<p class="said">{{ m.reply }}</p>{% else %}<p class="quiet">Not finished yet.</p>{% endif %}
+</section>
+
+<section>
+<h2>Who decided, and when</h2>
+<div class="scroll"><table>
+{% if decided %}<tr><th>Decided by</th><td>{{ decided }}</td></tr>
+<tr><th>What we did</th><td>{{ action.type | did }}{% if action.get("result") %}: {{ action.get("result") | replace("_", " ") }}{% endif %}{% if action.get("order_id") %}, {{ action.get("order_id") }}{% endif %}{% for r in refund %} (<a href="/staff/refunds/{{ r.id }}">see the refund</a>){% endfor %}</td></tr>
+{% if action.get("reason") %}<tr><th>Reason</th><td class="said">{{ action.get("reason") }}</td></tr>{% endif %}
+{% if action.get("dangers") %}<tr><th>Looked like a trick</th><td>{{ action.get("dangers") | join(", ") | replace("_", " ") }}</td></tr>{% endif %}{% endif %}
+<tr><th>Received</th><td>{{ m.received_at | when }}</td></tr>
+{% if m.handled_at %}<tr><th>Answered</th><td>{{ m.handled_at | when }}</td></tr>{% endif %}
+</table></div>
+</section>
+
+<section>
+<h2>What it was based on</h2>
+{% if action.get("policy_version") %}<p>{{ m.brand }} policy version {{ action.get("policy_version") }} (<a href="/staff/policies#{{ m.brand }}">see it</a>)</p>{% endif %}
+{% if m.inputs %}
+{% if m.inputs.orders %}<p>This customer's orders, as they were at that moment:</p>
+<div class="scroll"><table>
+<thead><tr><th>Order</th><th>Item</th><th>Total</th><th>Status</th><th>Payment</th><th>Refund</th></tr></thead>
+{% for o in m.inputs.orders %}<tr><td>{{ o.order_id }}</td><td>{{ o.item }}</td><td class="money">{% if o.total_bdt %}BDT {{ "{:,}".format(o.total_bdt) }}{% else %}unknown{% endif %}</td><td>{{ o.status or "unknown" }}</td><td>{{ o.payment or "unknown" }}</td><td>{{ o.refund }}</td></tr>{% endfor %}
+</table></div>{% else %}<p>This customer had no orders with this brand.</p>{% endif %}
+{% if m.inputs.orders_not_found %}<p>Not found for this customer: {{ m.inputs.orders_not_found | join(", ") }}</p>{% endif %}
+{% if m.inputs.waiting_for_yes %}<p>We were waiting for a yes to: {{ m.inputs.waiting_for_yes.action | replace("_", " ") }} {{ m.inputs.waiting_for_yes.order_id }}</p>{% endif %}
+{% if m.inputs.previous %}<p class="quiet">The message before:</p><p class="said">“{{ m.inputs.previous.customer }}”</p><p class="quiet">Our reply to it:</p><p class="said">“{{ m.inputs.previous.our_reply }}”</p>{% endif %}
+{% else %}<p class="quiet">The orders of that moment were not saved for this message.</p>{% endif %}
+</section>
+
+<section>
+<h2>AI calls ({{ calls | length }})</h2>
+{% if calls %}<div class="scroll"><table>
+<thead><tr><th>AI</th><th>Result</th><th>Time</th><th>Cost</th></tr></thead>
+{% for c in calls %}<tr><td>{{ c.model }}</td><td>{{ c.result }}</td><td>{{ "%.1f" | format(c.seconds) }} seconds</td><td class="money">${{ "%.5f" | format(c.usd) }}</td></tr>{% endfor %}
+</table></div>
+{% if m.inputs and m.inputs.get("ai_answer") %}<p class="quiet">What the AI answered:</p><p class="said">{{ m.inputs.get("ai_answer") }}</p>{% endif %}
+{% else %}<p class="quiet">None.</p>{% endif %}
+</section>
+{% endblock %}

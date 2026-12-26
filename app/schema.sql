@@ -61,6 +61,10 @@ CREATE TABLE IF NOT EXISTS messages (
     UNIQUE (brand, event_id)
 );
 
+-- The orders and the last exchange as they were when we decided, so a reply can be explained
+-- after the order has changed.
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS inputs jsonb;
+
 CREATE INDEX IF NOT EXISTS messages_by_customer ON messages (brand, phone, seq);
 CREATE INDEX IF NOT EXISTS messages_unfinished ON messages (received_at) WHERE handled_at IS NULL;
 
