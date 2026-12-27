@@ -1,14 +1,85 @@
 # Safe multi-brand support agent
 
-Answers order messages for Aurora, ByteKart and GreenLeaf. It does what it safely can
-and hands the rest to a person. No order is ever refunded twice by this system.
+[![CI](https://github.com/tajrian/support-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/tajrian/support-agent/actions/workflows/ci.yml)
 
-Claude reads the messages, with Gemini as the backup. Without an AI key, as in a fresh copy, a
-keyword matcher answers simple questions, and cancel and address change stay off. [What is not built yet](DESIGN.md#not-built-yet).
+A Forward Deployed Engineer project: a support agent for three brands, **planned to be live on day 1
+and open to all their customers by day 7.**
+
+It answers order messages for Aurora, ByteKart and GreenLeaf in Bangla, Banglish and English. It does
+what it safely can and hands the rest to a person. **No order is ever refunded twice by this system.**
+
+I built this first version from 23 to 27 December 2026. It runs on AWS and updates itself after every
+change that passes the checks.
+
+[Run it](#run-it) · [How I worked](#how-i-worked) · [Design](DESIGN.md) · [7-day plan](docs/client_plan.md) · [Where the AI was wrong](AI_NOTES.md)
+
+## What was tested
+
+| Question | Result |
+|---|---|
+| Is anyone paid twice if the system is killed in the middle of a refund? | **0 of 120 refunds**, with workers killed again and again |
+| Does the agent choose the right action, with real Claude? | [**34 of 34 cases**](reports/evaluation_claude.md), including attacks |
+| Is it safe if the AI itself is fooled? | [**36 of 36 cases**](reports/evaluation.md), with an AI that does what the attacker wants |
+| 50 messages at the same moment, with real Claude? | [All answered within **3.4 seconds**](reports/load_test_ai.md) |
+| What does the AI cost? | About **$0.23 for 1,000 messages** |
+| How fast can a bad release be undone? | [**35 seconds**](reports/release_test.md), tested on the live server |
+
+Payments go to the client's test payment service, so no real money moves. The backup AI, Gemini, is
+weaker: [24 of 34](reports/evaluation_gemini.md).
+
+## How it works
+
+```mermaid
+flowchart LR
+    C[Customer message] --> A[AI picks one action<br/>from a fixed list]
+    A --> R{Our code checks<br/>owner, policy, limit}
+    R -->|allowed| D[Do it]
+    R -->|not allowed| N[Say no, and why]
+    R -->|not sure, or above BDT 2,000| H[A person decides]
+    D --> W[Worker pays once]
+    H -->|approved| W
+```
+
+The AI understands the message, but it never decides about money. The same rules bind the AI and the staff.
+
+![A refund waiting for a person, with the customer's own words, the order and the Approve button](docs/images/refund_approval.png)
+
+## How I worked
+
+I used Claude Code to write the code quickly. The decisions are mine, and I questioned its work at
+every step. Some of what I changed:
+
+| The AI suggested | I decided |
+|---|---|
+| Staff could approve a refund for an order that had already shipped | A person is an approval step, not a way around the rules. Code blocks it for everyone |
+| A list of fixed words to understand customers | Real customers don't write like that. The AI reads the message, and code checks the action |
+| Let the AI tell customers what happened to their money | It could say "refunded" when nothing was paid. Those replies are now fixed text, in the customer's language |
+| Guess the date when a day and month could be swapped | I went through all 31 such orders myself, and then decided |
+| Open to customers on day 5 | Live on day 1. The client gets something real, and an update, from the first day |
+| Nothing about password guessing | I brought a list of common attacks and had each one tried. Two gaps were found and closed |
+
+The full list, with the AI's mistakes, is in [AI_NOTES.md](AI_NOTES.md).
+
+## Live in 7 working days
+
+| Day | What happens |
+|---|---|
+| **1** | The agent is live, and the head of operations gets the first daily update |
+| **2** | The support teams start using it, and we attack it ourselves |
+| **3 to 4** | A/B test with real customers |
+| **5 to 6** | The teams check 100 conversations, and we fix what was wrong |
+| **7** | Live for all customers of the three brands |
+
+An earlier robot project taught me that the solution that looks perfect on paper is not always the
+right one. So only a quarter of the time goes to code. The rest is security, testing and sitting with
+the people who use it: [working with the client's teams](docs/client_plan.md) and
+[the team plan](docs/team_plan.md).
 
 ## Run it
 
 You need Docker with Compose. If you have the older command, type `docker-compose`.
+Without an AI key, a keyword matcher answers simple questions, and cancel and address change stay off.
+[What is not built yet](DESIGN.md#not-built-yet).
 
 1. `cp .env.example .env`, then replace each `CHANGE-ME` with a password of 12 or more characters.
    To use the AI, add `ANTHROPIC_API_KEY`, and `GEMINI_API_KEY` for the backup.
