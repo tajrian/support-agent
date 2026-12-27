@@ -11,7 +11,7 @@ what it safely can and hands the rest to a person. **No order is ever refunded t
 I built this first version from 23 to 27 December 2026. It runs on AWS and updates itself after every
 change that passes the checks.
 
-[Run it](#run-it) · [How I worked](#how-i-worked) · [Design](DESIGN.md) · [7-day plan](docs/client_plan.md) · [Where the AI was wrong](AI_NOTES.md)
+[Run it](#run-it) · [How I worked](#how-i-worked) · [Growing to 200 brands](#growing-to-200-brands) · [Design](DESIGN.md) · [7-day plan](docs/client_plan.md) · [Where the AI was wrong](AI_NOTES.md)
 
 ## What was tested
 
@@ -36,7 +36,7 @@ flowchart LR
     R -->|allowed| D[Do it]
     R -->|not allowed| N[Say no, and why]
     R -->|not sure, or above BDT 2,000| H[A person decides]
-    D --> W[Worker pays once]
+    D -->|if it is a refund| W[Worker pays once]
     H -->|approved| W
 ```
 
@@ -46,8 +46,18 @@ The AI understands the message, but it never decides about money. The same rules
 
 ## How I worked
 
-I used Claude Code to write the code quickly. The decisions are mine, and I questioned its work at
-every step. Some of what I changed:
+The code is written with Claude Code. The decisions are mine, and I questioned its work at every step.
+That is how I get the most out of AI: it does the fast work, and I decide what is right.
+
+**What I had the AI do**
+
+- **Review before building:** act as a strict senior engineer and look for double refunds, data leaks
+  and crashes in each design
+- **Build and test together:** 178 automatic tests, and crash tests that kill real workers
+- **Attack its own work:** fake admins, other brands' orders, password guessing, very large messages
+- **Prove it with real AIs:** the same cases on Claude and Gemini, with the time and cost measured
+
+**What I changed**
 
 | The AI suggested | I decided |
 |---|---|
@@ -74,6 +84,44 @@ An earlier robot project taught me that the solution that looks perfect on paper
 right one. So only a quarter of the time goes to code. The rest is security, testing and sitting with
 the people who use it: [working with the client's teams](docs/client_plan.md) and
 [the team plan](docs/team_plan.md).
+
+## Growing to 200 brands
+
+This version runs on one server. The target is **200 brands and 1 million messages a day**. The rules
+stay the same: the AI understands, our code decides, and a refund is saved before it is paid.
+
+```mermaid
+flowchart TB
+    C[Customers of 200 brands] --> W[Web servers<br/>check the sender, save, answer at once]
+    W --> Q[[Message queue<br/>in order for each customer]]
+    Q --> M[10 to 20 message workers<br/>ownership, policy, limits]
+    M <--> AI[Claude<br/>backup: Gemini]
+    M --> S[Reply sender<br/>back to the customer]
+    M -->|refund saved first| D[(Managed Postgres<br/>refuses another brand's rows<br/>standby copy, daily backups)]
+    O[Order systems of the brands] -->|updated all the time| D
+    P[Support teams] -->|approve or reject| D
+    D --> R[Refund workers<br/>one fixed key per refund]
+    R <--> Y[Payment provider]
+    G[Monitoring and alerts] -.-> M
+    G -.-> R
+
+    classDef today fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
+    classDef grow fill:#dcfce7,stroke:#15803d,color:#0f172a
+    class C,W,AI,P,R,Y today
+    class Q,M,S,D,O,G grow
+```
+
+Blue exists today and gets more copies. Green is new or replaced when we grow.
+
+| What could go wrong at that size | What will prevent it |
+|---|---|
+| One brand sees another brand's data | The database itself will refuse it, not only our code |
+| A busy brand slows the others | Each brand gets its own message and AI limits |
+| A slow AI delays refunds | Refunds have their own workers |
+| A bad release reaches everyone | It will go to 5% of brands first, and return if errors rise |
+| The cost grows too fast | Estimated at $11,700 a month, or $0.0004 per message. The limit is $0.005 |
+
+The numbers, and the two choices I'm least sure about, are in [the architecture](docs/architecture.md).
 
 ## Run it
 
