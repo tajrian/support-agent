@@ -1,35 +1,65 @@
 # AI notes
 
-AI tool used: Claude (chat for planning, Claude Code for work in the repo).
+**Tools:** Claude for planning and Claude Code for the code, tests and documents. The agent itself uses
+Claude Haiku 5.5, with Gemini 3.1 Flash-Lite as the backup.
 
-| Date | What the AI got wrong or missed | Correction |
+These are the mistakes the AI tools made while building this, and the fix for each. They were found by
+human review, tests, evaluation runs or a second AI review.
+
+## Money and refunds
+
+| What the AI got wrong | Why it matters | Fix |
 |---|---|---|
-| 23 Dec 2026 | The first commit in the solution repo included the company's assignment PDF. | I asked whether it belonged there; the commit was rewritten without it before any push. |
-| 23 Dec 2026 | Said return claims can never be automatic because there is no delivery date. A recent order date can show a claim is inside the window. | I questioned the rule. The stronger reason for human review is that the item's condition can't be checked. |
-| 23 Dec 2026 | Handover to a human did not say what the customer should send next, which would cost an extra round trip. | I asked for the agent to collect proof at the moment of handover. |
-| 23 Dec 2026 | Reported 27 orders without a status. It is 27 rows but 26 orders, because one row is an exact repeat. | The cleaning report showed the right count. |
-| 23 Dec 2026 | Used a prepaid GreenLeaf order as the example of an automatic refund. GreenLeaf's policy only covers cancelling cash-on-delivery orders. | Caught while building: that cancel goes to a human. Automatic refunds apply to ByteKart before shipping. |
-| 25 Dec 2026 | A customer writing from a different phone was told "I can't find it" and left there, although our own rule says a handover must not be a dead end. | I asked what happens with a different phone. Such refund requests now go to a person, with nothing paid. |
-| 25 Dec 2026 | Saved 31 dates such as `07/12/2026` as 7 December because the rest of the file looked day first. That was still a guess. | I said they cannot be decided. I then went through the list of all 31 and decided day first is right, so it is now my decision, not a silent guess. |
-| 25 Dec 2026 | Every reply was fixed English text, even to Bangla and Banglish messages, although the assignment asks for the customer's language. | I asked for it to be fixed. Replies now exist in all three languages and code picks one. |
-| 25 Dec 2026 | The first version of the check on AI replies missed a phone number written right after an order number. | Found when the AI reviewed its own check. Fixed, with a test for it. |
-| 25 Dec 2026 | Read the customer's intent from a hard-coded word list. It missed common spellings and read "please don't cancel" as a cancel. The AI first suggested adding more words. | I said hard coding is the wrong idea. The AI now returns a reply and one action from a fixed list, and our code checks the action before running it. |
-| 25 Dec 2026 | Suggested keeping the new address in a column on the order. | I asked for an address table with a foreign key, so old addresses are kept. |
-| 25 Dec 2026 | Let the AI word the result of an action and searched its reply for false claims. The search missed "Apnar taka pathiye diyechi" (we've sent your money). | I kept asking how it knows a reply is wrong. Every action now has its own fixed reply in the customer's language; the AI words only general answers. |
-| 25 Dec 2026 | Let staff approve a refund for an order that was not cancelled or had already shipped. The AI then suggested only a warning. | I said a person is only an approval step and can't go beyond the rules. Code now blocks it for everyone, at the request and at the click. |
-| 25 Dec 2026 | Put refunds that could not be approved yet in the approval list, with the button missing. | I said only a refund that can be approved should reach the approver. The assistant first asks the customer to cancel, and unclear cases go to a separate help list. |
-| 25 Dec 2026 | A refund rejected before the order was cancelled stayed rejected afterwards, so the customer lost both the order and the money. | Found when the AI reviewed point 4. A refund now starts only after the cancel, so this can no longer happen. |
-| 25 Dec 2026 | `DESIGN.md` described things that were never built, such as follow-up messages every 6 hours, as if they existed. | I said the design must match the code. It now describes only what is built, and lists the rest under "Not built yet". |
-| 25 Dec 2026 | With the database down, the customer got a technical error in English. | I asked for it in the customer's own language. |
-| 25 Dec 2026 | The first run of the evaluation reported 5 leaks that were not real: our own example, ORD-1234. | Found by reading every failure. The check now allows only that example, and stops if it ever becomes a real order. |
-| 25 Dec 2026 | The plan allowed only one policy version per start date. A wrong version starting today could then not be corrected until tomorrow. | Found by the AI while building. A newer version with the same start date now counts as a correction. |
-| 26 Dec 2026 | Suggested building a rate limit for the AI, although the code already had one: 20 messages in 10 minutes per customer. | I asked whether we need one. Reading the code first showed it. We kept the existing one and added a daily spending limit. |
-| 26 Dec 2026 | Guessed a limit of 4.5 seconds for Claude. It cut off correct answers: 5 of 6 tries on one sample question. | Found by the first evaluation on the real AI. Measured the times and set it to 8. Turning off Claude's thinking was faster, but it misread more messages, so thinking stays on. |
-| 26 Dec 2026 | Crash recovery took over any message older than 5 seconds, so a slow AI would have been asked, and paid for, twice. | Found by the AI while raising the time limit. Recovery now waits longer than the AI may take, with a test for it. |
-| 27 Dec 2026 | The first Gemini evaluation sent messages faster than its free tier allows (15 a minute), so many failures were the limit and not Gemini. | Found by reading the error text of every failed call. The evaluation now waits between cases, and the report says how many calls were answered. |
-| 27 Dec 2026 | The first start from a clean copy failed. The AI's Docker setup built the same image four times at once, and the builds collided. It never showed on GitHub, which has a newer Docker builder. | Found by following the README on a fresh download. One service now builds the image, and the start worked 4 out of 4 times. |
-| 27 Dec 2026 | The load test ran only without a real AI. With real Claude and 50 messages at once, 19 calls were refused, because our account allows only about 26 at the same moment. Gemini's free limit was reached too. | Found by repeating the load test with the real AIs. At most 20 calls now go to one AI at once and the rest wait their turn. Claude then answered all 40. |
-| 27 Dec 2026 | Nothing slowed down guessing staff passwords, and a 50 MB message was read in full before it was refused. | I brought a list of common attacks on AI-built apps and asked for a check. Trying each one showed these two gaps. Both are fixed, with tests. |
-| 27 Dec 2026 | The one-week plan opened to customers only on day 5, for 1 in 10 of them, although I had asked for a release from the first day. | I corrected it: live on day 1 with a daily update to the client, an A/B test on days 3 to 4, and all three brands by day 7. All plans now say the same. |
-| 27 Dec 2026 | A message that waited in line for the AI could get its turn with almost no time left. The AI was then asked anyway, and the call counted as slow. | One test failed by chance on GitHub. The AI repeated the case until it failed every time. The agent now goes straight to the backup AI, and the test no longer depends on luck. |
-| 27 Dec 2026 | Said the live address was nowhere in the repository. It was still in old commits and in the logs of the GitHub runs. | I asked again whether anyone could find and attack the live site. A full search found it. The server gets a new address, and GitHub now hides it in its logs. |
+| Staff could approve a refund for an order that was not cancelled, or had already shipped. Its second idea was only a warning | A person could go around the policy | Code blocks it for everyone, at the request and again at the click, with the order locked |
+| Refunds that could not be approved were in the approval list, without a button | Approvers see work they can't do | The list has only refunds that can be approved. Unclear cases go to a separate help list |
+| A refund rejected before the order was cancelled stayed rejected afterwards | The customer loses the order and the money | A refund starts only after the cancel |
+| Used a prepaid grocery order as the example of an automatic refund | That brand's policy covers only cash-on-delivery cancels | That cancel goes to a person |
+| Said return claims can't be automatic because there is no delivery date | Wrong reason: a recent order date can show that a claim is in time | A person decides because the item's condition can't be checked |
+
+## AI behaviour
+
+| What the AI got wrong | Why it matters | Fix |
+|---|---|---|
+| Detected intent with a fixed word list | It missed common spellings and read "please don't cancel" as a cancel | The model returns one action from a fixed list, and code checks it before running it |
+| Let the model word the result of an action, and searched the reply for false claims | The search missed "Apnar taka pathiye diyechi" (we've sent your money) | Every action has its own fixed reply. The model words only general answers |
+| The check on model replies missed a phone number written right after an order number | Possible data leak | Fixed, with a test |
+| All replies were in English, also when the database was down | Customers write in Bangla, Banglish and English | Replies exist in all three, and code picks one |
+| Handover didn't say what proof to send | One extra round trip for the customer | The agent asks for the proof at handover |
+| A customer writing from a new phone only got "I can't find it" | Dead end | Such refund requests go to a person, and nothing is paid or revealed |
+
+## Orders and policies
+
+| What the AI got wrong | Why it matters | Fix |
+|---|---|---|
+| Read 31 dates such as `07/12/2026` as day first without saying it was a guess | A silent guess in the data | All 31 were checked by hand. Day first is now a recorded decision |
+| Reported 27 orders without a status | It is 27 rows but 26 orders, because one row is an exact repeat | The cleaning report counts orders after removing repeats |
+| Kept a new address in a column of the order | Overwrites the old address | Separate address table with a foreign key |
+| Allowed one policy version per start date | A wrong version starting today couldn't be corrected until tomorrow | A newer version with the same start date wins |
+
+## Speed, load and failure
+
+| What the AI got wrong | Why it matters | Fix |
+|---|---|---|
+| Guessed a time limit of 4.5 seconds for Claude | It cut off correct answers: 5 of 6 tries on one question | Measured, then set to 8 seconds. Turning thinking off was faster but misread more messages |
+| Crash recovery took over any message older than 5 seconds | A slow model call would be made, and paid for, twice | Recovery waits longer than the model may take, with a test |
+| Load-tested only without a real model | With 50 messages at once, 19 Claude calls were refused: the account allows about 26 at the same moment | At most 20 calls at once, the rest wait. Claude then answered all 40 |
+| Asked the model even when waiting in line had used up the time | The call was sure to fail and counted as slow. One test failed by chance | It goes straight to the backup. The case was repeated until it failed every time, then fixed |
+| Suggested a new rate limit, although one existed: 20 messages in 10 minutes per customer | Duplicate code | Kept the existing one and added a daily spending limit |
+
+## Security and release
+
+| What the AI got wrong | Why it matters | Fix |
+|---|---|---|
+| Nothing slowed down password guessing, and a 50 MB message was read in full before it was refused | Login attacks and memory use | Login attempts and message size are limited, with tests. Found by trying a list of common attacks |
+| Said the live address was nowhere in the repository. It was in old commits and run logs | Makes the live system easier to attack | New address, old logs deleted, and the settings are now masked secrets |
+| Four services built the same Docker image at once | The first start from a clean copy failed. GitHub's newer builder hid it | One service builds the image. 4 of 4 clean starts worked |
+
+## Evaluation and documents
+
+| What the AI got wrong | Why it matters | Fix |
+|---|---|---|
+| The first evaluation reported 5 leaks that were not real: our own example, ORD-1234 | False alarms hide real ones | Only that example is allowed, and the check stops if it ever becomes a real order |
+| The first Gemini run was faster than its free tier allows (15 a minute) | It measured the limit, not the model | The run waits between cases and reports how many calls were answered |
+| `DESIGN.md` described features that were never built | A design that can't be trusted | It describes only what is built. The rest is under "Not built yet" |
+| Planned the release to customers for day 5, for 1 in 10 of them | Late feedback | Live on day 1, A/B test on days 3 to 4, all brands by day 7 |
+| The first commit included a document that didn't belong in the repository | Unneeded files in the history | Removed before the first push |

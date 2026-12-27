@@ -19,7 +19,7 @@ from app.screen import find_dangers, plain
 
 # An older message that is itself stuck may hold up newer ones only this long.
 STUCK_SECONDS = 30
-# Per customer and brand. Our own choice; the assignment gives no numbers.
+# Per customer and brand. Our own choice, not from a policy.
 ALERT_AFTER, ALERT_WINDOW = 3, timedelta(hours=1)
 AI_MESSAGES, AI_WINDOW = 20, timedelta(minutes=10)
 
