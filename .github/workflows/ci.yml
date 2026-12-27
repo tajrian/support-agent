@@ -68,7 +68,7 @@ jobs:
   deploy:
     name: Put it online
     needs: [check, image]
-    if: github.ref == 'refs/heads/main' && vars.AWS_ROLE != ''
+    if: github.ref == 'refs/heads/main' && github.repository == 'tajrian/support-agent'
     runs-on: ubuntu-24.04-arm # the same kind of processor as the server
     timeout-minutes: 15
     concurrency: live-site # one deploy at a time
@@ -76,14 +76,14 @@ jobs:
       contents: read
       id-token: write # to prove to AWS which repository this is
     env:
-      IMAGE: ${{ vars.AWS_IMAGE }}:${{ github.sha }}
-      SERVER: ${{ vars.AWS_SERVER }}
-      SITE_URL: ${{ vars.SITE_URL }}
+      IMAGE: ${{ secrets.AWS_IMAGE }}:${{ github.sha }}
+      SERVER: ${{ secrets.AWS_SERVER }}
+      SITE_URL: ${{ secrets.SITE_URL }}
     steps:
       - uses: actions/checkout@v7
       - uses: aws-actions/configure-aws-credentials@v6
         with:
-          role-to-assume: ${{ vars.AWS_ROLE }}
+          role-to-assume: ${{ secrets.AWS_ROLE }}
           aws-region: ap-south-1
       - name: Build the release, unless it exists already
         run: |

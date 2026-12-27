@@ -19,13 +19,13 @@ jobs:
     timeout-minutes: 15
     concurrency: live-site
     env:
-      SERVER: ${{ vars.AWS_SERVER }}
-      SITE_URL: ${{ vars.SITE_URL }}
+      SERVER: ${{ secrets.AWS_SERVER }}
+      SITE_URL: ${{ secrets.SITE_URL }}
       RELEASE: ${{ inputs.release }}
     steps:
       - uses: actions/checkout@v7
       - uses: aws-actions/configure-aws-credentials@v6
         with:
-          role-to-assume: ${{ vars.AWS_ROLE }}
+          role-to-assume: ${{ secrets.AWS_ROLE }}
           aws-region: ap-south-1
       - run: bash deploy/release.sh "$RELEASE"
