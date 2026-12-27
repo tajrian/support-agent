@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/tajrian/support-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/tajrian/support-agent/actions/workflows/ci.yml)
 
-A Forward Deployed Engineer project: a support agent for three brands, **planned to be live on day 1
-and open to all their customers by day 7.**
+A support agent for three retail brands, **planned to be live on day 1 and open to all their customers
+by day 7.**
 
 It answers customers' order messages in Bangla, Banglish and English. It does what it safely can and
 hands the rest to a person. **No order is ever refunded twice by this system.**
