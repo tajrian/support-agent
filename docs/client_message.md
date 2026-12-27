@@ -4,14 +4,14 @@
 
 Hello,
 
-The agent works in our tests for Aurora, ByteKart and GreenLeaf. Next week it starts with real
-customers, but not all of them at once.
+The agent works in our tests for all three brands. Next week it starts with real customers, but not
+all at once.
 
 **Ready next week, for about 1 in 10 customers of each brand:**
 - Answers about orders and policies in Bangla, English and Banglish
 - Cancelling an order or changing its address, after the customer confirms
 - Taking refund requests
-- Passing the customer to your team when it isn't sure
+- Passing customers to your team when unsure
 
 **Not ready next week:**
 - **All customers.** Each brand opens the week after, if at least 95 in 100 replies are correct and
@@ -27,11 +27,11 @@ customers first.
 2. One person from each brand's support team, for an hour a day
 3. The name of the person who will approve refunds
 
-If any of these comes late, the start moves too.
+If one is late, the start moves too.
 
-On day 3 your support teams try the agent with me. I'll also send you a short update every day.
+On day 3 your support teams try the agent with me. I'll also send you a short daily update.
 
-Can I show you the agent on the first morning, for 20 minutes?
+Can I show you the agent for 20 minutes on day 1?
 
 Best regards,
 Tajrian
