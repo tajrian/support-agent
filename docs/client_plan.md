@@ -3,16 +3,19 @@
 The agent only helps if the support teams understand it, trust it and can correct it. So they are part
 of the work from day 1.
 
-## The first two weeks
+## The first 7 working days
+
+We agree the exact dates with the head of operations.
 
 | When | What we do together |
 |---|---|
-| **Day 1** | Show the agent for 20 minutes. Watch how the teams answer customers today |
-| **Day 2** | Agree what the agent does alone, and what always needs a person |
-| **Day 3** | They practise on test orders: approve a refund, take over from the agent, open an "Explanation" |
-| **Day 4** | They check 100 real conversations and mark the wrong replies |
-| **Day 5** | Small release to 1 in 10 customers. We sit with them |
-| **Week 2** | 15 minutes a day: what went wrong, what we fixed, what is next |
+| **Day 1** | The agent is live. We show it for 20 minutes, send the first update, and watch how the teams answer today |
+| **Day 2** | The teams start using it: approve a refund, take over from the agent, open an "Explanation". We agree what always needs a person |
+| **Days 3 to 4** | A/B test: some customers get the agent, the others get the team as today. We sit with the teams |
+| **Days 5 to 6** | The teams check 100 real conversations and mark the wrong replies. We fix them |
+| **Day 7** | Live for all customers of the three brands |
+
+After that, 15 minutes a day: what went wrong, what we fixed, what is next.
 
 ## Who does what
 
@@ -27,7 +30,7 @@ of the work from day 1.
 - **Support teams:** one shared chat group for wrong replies. We answer the same day, and each wrong
   reply becomes a test, so it doesn't come back.
 - **One contact person per brand,** who also teaches the others.
-- **Head of operations:** a short message every day in week 1, then twice a week: what works, what
+- **Head of operations:** a short message every day until day 7, then twice a week: what works, what
   doesn't, and what we need.
 - **If money or customer data is at risk:** we call at once.
 

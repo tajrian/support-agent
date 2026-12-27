@@ -20,27 +20,26 @@ I keep the code for refunds, brand separation and keys. A mistake there loses mo
 
 ## When
 
-**Week 1: safe and usable.** The first four days take one part each, and everyone helps.
+**Live on day 1, all three brands by day 7.** These are working days. We agree the exact dates with the
+head of operations, who gets an update every day.
 
 | Day | Step |
 |---|---|
-| **1. Make it work** | The code is live and connected to the real chat and orders |
-| **2. Security** | We attack it ourselves: other brands, fake admins, double refunds |
-| **3. The ground reality** | The operations teams use it for real questions, and we fix what slows them down |
-| **4. Testing** | All tests pass, and the operations teams check 100 real conversations |
-| **5. Small release** | 1 in 10 customers of each brand. A person reads every reply |
+| **1** | The agent is live, connected to the real chat and orders |
+| **2** | The support teams start using it. We attack it ourselves: other brands, fake admins, double refunds |
+| **3 to 4** | A/B test with real customers of all three brands |
+| **5 to 6** | Fix what the test shows. The support teams check 100 real conversations |
+| **7** | Live for all customers of the three brands |
 
-**Week 2: prove it, then open.** Days 6 to 7: A/B test and fixes. Day 8: open each brand that meets the
-goals. Days 9 to 10: follow the trends and the long-run cost, and write how we should scale.
+**Days 8 to 10: prove it.** Follow trends and cost, and write how to scale.
 
-**Goals to open:** 95 in 100 replies correct, 8 in 10 customers say it helped, the operations team says
-it saves work, and no double refund or data leak at all.
+**Goals for day 7:** 95 in 100 replies correct, 8 in 10 customers say it helped, the operations team
+says it saves work, and no double refund or data leak at all. A brand that misses them waits.
 
 ## How we test
 
 - **Unit:** each rule alone. **Integration:** AI, database, payments, crashes and 50 messages at once.
-- **Real life:** the operations teams and a few real customers use it.
-- **A/B:** customers with the agent against customers without it: time, solved or not, cost.
+- **Real life:** the operations teams use it. **A/B:** customers with the agent against customers without it: time, solved or not, cost.
 
 **When a reply is wrong,** we find the cause first: **the prompt**, the order data, the policy, or the AI
 model. Every wrong reply becomes a new test case, and a prompt change must pass the whole evaluation.
