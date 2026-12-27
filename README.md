@@ -3,9 +3,8 @@
 Answers order messages for Aurora, ByteKart and GreenLeaf. It does what it safely can
 and hands the rest to a person. No order is ever refunded twice by this system.
 
-Live: <https://15-252-89-111.sslip.io/health>. Claude answers there, with Gemini as the backup.
-Without an AI key, as in a fresh copy, a keyword matcher answers simple questions, and cancel and
-address change stay off. [What is not built yet](DESIGN.md#not-built-yet).
+Claude reads the messages, with Gemini as the backup. Without an AI key, as in a fresh copy, a
+keyword matcher answers simple questions, and cancel and address change stay off. [What is not built yet](DESIGN.md#not-built-yet).
 
 ## Run it
 
@@ -32,7 +31,7 @@ head -1 fde-data-pack/events.jsonl | curl -s http://127.0.0.1:8000/webhook -H 'C
 ```
 
 It asks for a refund of BDT 6,800, so it waits for a person. Open
-<http://127.0.0.1:8000/staff>, log in with the name and password from `.env`, and approve it.
+<http://127.0.0.1:8000/staff>, log in with the name and password you chose in step 1, and approve it.
 
 To see how any reply was decided, open "Message history" there and click "Explanation".
 
@@ -128,8 +127,7 @@ A push to `main` goes online by itself if every check passes. To go back, open A
 Rollback and click Run workflow.
 
 On the server, `deploy TAG` puts a release online and `deploy rollback` goes back to the one
-before. A release that doesn't become healthy is replaced by the old one. `staff-logins` makes
-new staff passwords.
+before. A release that doesn't become healthy is replaced by the old one.
 
 The load test on the live site is in [reports/load_test_live.md](reports/load_test_live.md).
 A rollback and a blocked broken version are in [reports/release_test.md](reports/release_test.md).

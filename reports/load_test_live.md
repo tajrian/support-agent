@@ -1,6 +1,6 @@
 # Load test
 
-Run on 26 Dec 2026, 01:01 PM (Dhaka) with `python load_test.py` against https://15-252-89-111.sslip.io, over HTTP, with the unmodified payment mock.
+Run on 26 Dec 2026, 01:01 PM (Dhaka) with `python load_test.py` against the live site, over HTTP, with the unmodified payment mock.
 
 **Everything passed.**
 
