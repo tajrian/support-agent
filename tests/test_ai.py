@@ -140,7 +140,10 @@ class RealConnection(Service):
             return GOOD, 1, 1
         ask = ai.connect([ai.Model("a", 1, 1, stuck), ai.Model("b", 1, 1, fine)],
                          seconds=0.1, at_once=1)
-        answers = await asyncio.gather(*(ask({"system": "", "user": ""}) for _ in range(2)))
+        prompt = {"system": "", "user": ""}
+        first = asyncio.create_task(ask(prompt))
+        await asyncio.sleep(0.004)  # so the place comes free just before the second gives up
+        answers = [await ask(prompt), await first]
         self.assertEqual([a.text for a in answers], [GOOD, GOOD])
         self.assertIn(["b"], [[c.model for c in a.calls] for a in answers])
         self.assertEqual(len(asked), 1)

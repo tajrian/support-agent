@@ -125,6 +125,9 @@ def connect(models: list[Model], seconds: float = SECONDS, at_once: int = AT_ONC
             except TimeoutError:
                 continue
             start = time.monotonic()
+            if seconds - (start - came) < seconds / 10:  # a place came free too late to use it
+                slot.release()
+                continue
             # What a failed call may still cost, guessed high so the daily limit is safe.
             used = ((len(prompt["system"]) + len(prompt["user"])) // 2, MAX_OUTPUT)
             text = None
