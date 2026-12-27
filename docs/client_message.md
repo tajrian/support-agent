@@ -19,17 +19,19 @@ customers, but not all of them at once.
 - **Handling everything alone.** Refunds above BDT 2,000 and every damage claim still need a person.
 
 **Why not everything at once?** Last month a customer was told about another brand's order. The new
-agent only ever sees the orders of the customer who is writing. I still want to prove that with a few
-real customers first.
+agent only sees the orders of the customer who is writing. I want to prove that with a few real
+customers first.
 
 **What I need from you in the first two days:**
 1. Access to your chat system and live orders
 2. One person from each brand's support team, for an hour a day
 3. The name of the person who will approve refunds
 
-If any of these comes late, the start moves by the same number of days.
+If any of these comes late, the start moves too.
 
-Can we talk for 20 minutes on the first morning? I'd like to show you the agent.
+On day 3 your support teams try the agent with me. I'll also send you a short update every day.
+
+Can I show you the agent on the first morning, for 20 minutes?
 
 Best regards,
 Tajrian
