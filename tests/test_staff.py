@@ -11,7 +11,7 @@ from app.ai import Answer, Call
 from app.main import create_app
 from app.orders import load_orders
 from app.refunds import open_case, open_refund
-from app.staff import read_users
+from app.staff import WrongLogins, read_users
 from tests.test_webhook import PACK, Service, event, says
 
 USERS = [{"name": "rina", "password": "test-password-1", "brands": ["aurora"]},
@@ -57,6 +57,26 @@ class Staff(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await self.http.get(path, auth=auth)).status_code, 401)
             self.assertEqual((await self.click("decide", auth, choice="approve")).status_code, 401)
         self.assertEqual(self.state()[0], "awaiting_decision")
+
+    async def test_guessing_passwords_is_stopped_for_that_address_only(self):
+        async def login(password, address):
+            return (await self.http.get("/staff", auth=("rina", password), headers={
+                "X-Forwarded-For": f"9.9.9.9, {address}"})).status_code
+        self.assertEqual([await login(f"guess{n}", "1.1.1.1") for n in range(12)],
+                         [401] * 10 + [429] * 2)
+        self.assertEqual(await login("test-password-1", "1.1.1.1"), 429)
+        self.assertEqual(await login("test-password-1", "2.2.2.2"), 200)
+
+    def test_wrong_logins_are_forgotten_after_a_while(self):
+        now = [0.0]
+        wrong = WrongLogins(clock=lambda: now[0])
+        for _ in range(10):
+            wrong.add("a")
+        self.assertTrue(wrong.blocked("a"))
+        now[0] = 601
+        self.assertFalse(wrong.blocked("a"))
+        wrong.add("b")
+        self.assertEqual(list(wrong.wrong), ["b"])
 
     async def test_staff_of_another_brand_see_and_change_nothing(self):
         home = await self.http.get("/staff", auth=MITU)

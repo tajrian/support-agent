@@ -22,6 +22,27 @@ from app.orders import BRANDS, normalise_phone
 
 log = logging.getLogger("support")
 
+MAX_BODY = 1_000_000  # bytes
+
+
+class SmallBodies:
+    """Stops reading a request as soon as it is too big."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        size = 0
+
+        async def counted():
+            nonlocal size
+            message = await receive()
+            size += len(message.get("body", b""))
+            if size > MAX_BODY:
+                raise HTTPException(413, "too large")
+            return message
+        await self.app(scope, counted if scope["type"] == "http" else receive, send)
+
 
 def _brand(value: str) -> str:
     if value not in BRANDS:
@@ -120,6 +141,7 @@ def create_app(wait_seconds: float = 3.0, sweep_seconds: float = 2.0,
             await run_in_threadpool(pool.close)
 
     app = FastAPI(title="Support agent", lifespan=lifespan)
+    app.add_middleware(SmallBodies)
     app.include_router(staff.create_router(on_database, people))
 
     @app.exception_handler(psycopg.Error)

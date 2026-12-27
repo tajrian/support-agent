@@ -1,6 +1,8 @@
 """Pages where a person approves refunds and settles unclear ones."""
 import json
 import secrets
+import threading
+import time
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -76,6 +78,33 @@ def decided_by(action: dict) -> str:
     return f"{ai} understood the message. Our rules decided what happens and wrote the reply."
 
 
+class WrongLogins:
+    """After 10 wrong logins in 10 minutes, an address must wait. Counted per address and not per
+    name, so nobody can lock a colleague out. Kept in memory: a restart starts again."""
+    LIMIT, SECONDS = 10, 600
+
+    def __init__(self, clock=time.monotonic):
+        self.clock, self.lock, self.wrong = clock, threading.Lock(), {}
+
+    def blocked(self, address: str) -> bool:
+        with self.lock:
+            since = self.clock() - self.SECONDS
+            return sum(t > since for t in self.wrong.get(address, ())) >= self.LIMIT
+
+    def add(self, address: str) -> None:
+        with self.lock:
+            now = self.clock()
+            self.wrong = {a: times for a, times in self.wrong.items()
+                          if times[-1] > now - self.SECONDS}
+            self.wrong[address] = [*self.wrong.get(address, ()), now][-self.LIMIT:]
+
+
+def address_of(request: Request) -> str:
+    # Caddy, in front of the live site, writes the real address last.
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
+    return forwarded or (request.client.host if request.client else "")
+
+
 @dataclass(frozen=True)
 class Person:
     name: str
@@ -99,9 +128,13 @@ def read_users(raw: str) -> list[Person]:
 
 def create_router(on_database, people: list[Person]) -> APIRouter:
     basic = HTTPBasic(realm="Support staff")
+    wrong_logins = WrongLogins()
 
     def signed_in(request: Request,
                   given: Annotated[HTTPBasicCredentials, Depends(basic)]) -> Person:
+        address = address_of(request)
+        if wrong_logins.blocked(address):
+            raise HTTPException(429, "Too many wrong logins. Please wait 10 minutes.")
         found = None
         for person in people:  # always look at everyone, so timing tells nothing
             name_ok = secrets.compare_digest(given.username.encode(), person.name.encode())
@@ -110,6 +143,7 @@ def create_router(on_database, people: list[Person]) -> APIRouter:
             if name_ok and password_ok:
                 found = person
         if not found:
+            wrong_logins.add(address)
             raise HTTPException(401, "Wrong name or password",
                                 {"WWW-Authenticate": 'Basic realm="Support staff"'})
         # Browsers send the login by themselves, so a click must come from our page.

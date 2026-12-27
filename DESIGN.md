@@ -166,6 +166,7 @@ All of these are told in the customer's language.
   it were down. This stops one customer from using up the AI for everyone.
 - After $1 in one day (`AI_DAILY_USD`), no AI is asked until midnight in Dhaka. Failed calls
   count too, at a high guess. A few calls already running can go slightly over it.
+- After 10 wrong staff logins in 10 minutes, that address must wait. Anything over 1 MB is refused.
 - One blocked message is not an incident. Leaked data or a large attack is.
 
 The numbers are our choice.

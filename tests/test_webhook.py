@@ -78,6 +78,21 @@ class Service(unittest.IsolatedAsyncioTestCase):
 
 
 class Webhook(Service):
+    async def test_a_huge_request_is_not_read_to_the_end(self):
+        read = 0
+
+        async def huge():
+            nonlocal read
+            for _ in range(50):
+                read += 1
+                yield b"a" * 200_000
+        for path in ("/webhook", "/staff/policies/aurora"):
+            read = 0
+            answer = await self.http.post(path, content=huge(),
+                                          headers={"Content-Type": "application/json"})
+            self.assertIn(answer.status_code, (401, 413))
+            self.assertLess(read, 10)
+
     # Repeats
 
     async def test_repeat_gets_the_first_reply_even_if_the_order_changed(self):
